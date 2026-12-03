@@ -1067,7 +1067,7 @@ const STAGES = [
       S(70, { boost: [[20, 0]] }); RAMP(17, { msg: 'FINAL JUMP!' }); PITCH(50, -14); S(70); PITCH(50, 14);
       FINAL();
     } },
-  { key: 'SUNSET COASTER', env: 'mesa', weather: 'dust', jp: 'サンセットコースター', desc: '夕焼けのジェットコースター。坂・坂・坂！転がる巨大ボールに注意。', stars: 3, fever: 20, icons: 'HILLS / JUMP / BALLS',
+  { key: 'SUNSET COASTER', env: 'mesa', weather: 'dust', words: [['SUNSET', '#ffa020'], ['夕陽', '#ff5a2b'], ['COASTER', '#ffd400'], ['ROUTE 66', '#ffd400'], ['砂漠', '#ff8a3d']], jp: 'サンセットコースター', desc: '夕焼けのジェットコースター。坂・坂・坂！転がる巨大ボールに注意。', stars: 3, fever: 20, icons: 'HILLS / JUMP / BALLS',
     theme: { top: [0.02, 0.004, 0.05], mid: [0.3, 0.04, 0.1], hor: [1.0, 0.32, 0.04], sunA: [1, 0.18, 0.04], sunB: [1, 0.9, 0.3], fog: 0x3a1022, grid: [1, 0.4, 0.08],
       lane: '#ffd400', edge: '#ff5a2b', rails: [0xffd400, 0xff4a6a], gates: [0xffa020, 0xff2b6a], tints: [0xffa020, 0xff5a2b, 0xffd400, 0xffffff, 0xff2b6a] },
     build: ({ S, TURN, PITCH, RAMP, LOOP, HILLS, FINAL }) => {
@@ -1122,7 +1122,7 @@ const STAGES = [
       S(70, { boost: [[15, -3.5], [15, 3.5], [45, 0]] }); RAMP(20, { msg: 'VICTORY JUMP!' }); PITCH(50, -16); S(80); PITCH(50, 16);
       FINAL();
     } },
-  { key: 'DOPAMINE OVERDRIVE', env: 'city', weather: 'confetti', jp: 'ドーパミン・オーバードライブ', desc: '全部入り。虹色に光り続ける脳汁全開コース。フィーバーが出やすい！', stars: 5, fever: 14, icons: 'ALL GIMMICKS', rainbow: true,
+  { key: 'DOPAMINE OVERDRIVE', env: 'candy', weather: 'confetti', words: [['脳汁', '#3bff9d'], ['DOPAMINE', '#ff2bd6'], ['FEVER', '#ffd400'], ['ドパドパ', '#29f3ff'], ['∞', '#ffffff'], ['快感', '#ff2bd6']], jp: 'ドーパミン・オーバードライブ', desc: '全部入り。虹色に光り続ける脳汁全開コース。フィーバーが出やすい！', stars: 5, fever: 14, icons: 'ALL GIMMICKS', rainbow: true,
     theme: { top: [0.01, 0, 0.03], mid: [0.12, 0.0, 0.16], hor: [0.7, 0.05, 0.4], sunA: [1, 0.05, 0.6], sunB: [0.3, 1, 0.9], fog: 0x24062e, grid: [1, 0.1, 0.8],
       lane: '#ffffff', edge: '#ff2bd6', rails: [0xff2bd6, 0x3bff9d], gates: [0xffd400, 0xff2bd6, 0x29f3ff, 0x3bff9d], tints: [0xff2bd6, 0x3bff9d, 0xffd400, 0x29f3ff, 0xffffff] },
     build: ({ S, TURN, PITCH, RAMP, LOOP, CORK, HILLS, FINAL }) => {
@@ -1241,7 +1241,7 @@ const STAGES = [
       S(70, { boost: [[15, -3.5], [15, 3.5], [45, 0]] }); RAMP(22, { msg: 'HYPER JUMP!!' }); PITCH(60, -22); S(170); PITCH(60, 22);
       FINAL();
     } },
-  { key: 'STORM HIGHWAY', jp: 'ストームハイウェイ', desc: '嵐の高速道路。突風で横に流され、稲妻で視界が消える。最難関。', stars: 5, fever: 18, icons: 'WIND / LIGHTNING / RAIN', env: 'city', weather: 'rain',
+  { key: 'STORM HIGHWAY', jp: 'ストームハイウェイ', desc: '嵐の高速道路。突風で横に流され、稲妻で視界が消える。最難関。', stars: 5, fever: 18, icons: 'WIND / LIGHTNING / RAIN', env: 'storm', words: [['STORM', '#3b9dff'], ['暴風警報', '#ffe83b'], ['CAUTION', '#ffe83b'], ['落雷注意', '#ff5a5a'], ['WIND', '#9fd8ff']], weather: 'rain',
     theme: { top: [0.0, 0.005, 0.012], mid: [0.03, 0.05, 0.08], hor: [0.12, 0.18, 0.26], sunA: [0.4, 0.6, 1], sunB: [1, 1, 0.6], fog: 0x0b1018, grid: [0.3, 0.6, 1],
       lane: '#ffe83b', edge: '#3b9dff', rails: [0xffe83b, 0x3b9dff], gates: [0xffe83b, 0x3b9dff], tints: [0x3b9dff, 0xffe83b, 0x8aa0c0, 0xffffff, 0x2a4a7a] },
     build: ({ S, TURN, PITCH, RAMP, LOOP, CORK, HILLS, FINAL }) => {
@@ -1303,7 +1303,7 @@ const STAGES = [
       S(70, { boost: [[20, 0]] }); RAMP(19, { msg: 'FINAL JUMP!' }); PITCH(50, -16); S(80); PITCH(50, 16);
       FINAL();
     } },
-  { key: 'WILD FALLS', env: 'mesa', weather: 'mist', water: true, jp: 'ワイルドフォールズ', desc: '丸太ボートで渓谷の水路を下る！ 急流・暗い洞窟・滝のカーテン、そして最後は大きな巻き上げから水面へ大落下。ずぶ濡れ覚悟の絶叫ウォーターライド。', stars: 4, fever: 16, icons: 'RAPIDS / CAVE / WATERFALL / SPLASH DOWN',
+  { key: 'WILD FALLS', env: 'jungle', weather: 'mist', words: [['WILD', '#7dff7a'], ['滝つぼ', '#9ff6ff'], ['急流', '#ffd27a'], ['RAFT', '#7dff7a'], ['冒険', '#ffd27a']], water: true, jp: 'ワイルドフォールズ', desc: '丸太ボートで渓谷の水路を下る！ 急流・暗い洞窟・滝のカーテン、そして最後は大きな巻き上げから水面へ大落下。ずぶ濡れ覚悟の絶叫ウォーターライド。', stars: 4, fever: 16, icons: 'RAPIDS / CAVE / WATERFALL / SPLASH DOWN',
     theme: { top: [0.0, 0.02, 0.05], mid: [0.03, 0.12, 0.18], hor: [0.35, 0.75, 0.7], sunA: [0.6, 1, 0.85], sunB: [1, 0.95, 0.7], fog: 0x0b2a30, grid: [0.3, 0.9, 0.8],
       lane: '#bff8ff', edge: '#3bd6c6', rails: [0x3bd6c6, 0xffd27a], gates: [0x3bd6c6, 0xffd27a, 0x9fe8ff], tints: [0x5a3a24, 0x3a5a2a, 0x7a5a3a, 0x2a4a3a, 0x8a6a4a] },
     build: ({ S, TURN, PITCH, RAMP, LOOP, CORK, HILLS, FINAL }) => {
@@ -1675,21 +1675,23 @@ function buildEnvironment() {
     const top = TR.P[i].y + rr2(-45, 70);
     blds.push({ x: c.x, z: c.z, w, d, h: Math.max(20, top - FLOOR_Y) });
   }
-  const bm = new THREE.InstancedMesh(envGeo(), envMat(texWin), blds.length);
-  const tints = th.tints.map(c => new THREE.Color(c));
+  const bm = new THREE.InstancedMesh(envGeo(), envMat(texWin), blds.length); envBM = bm;
+  const tints = (STAGE.env === 'jungle' ? [0x1f5a2a, 0x2f7a34, 0x3a8a3a, 0x245a3a, 0x4a9a4a] : STAGE.env === 'candy' ? [0xff2bd6, 0x3bff9d, 0xffd400, 0x29f3ff, 0xb36bff, 0xff6a00] : th.tints).map(c => new THREE.Color(c));
   blds.forEach((b, n) => {
-    bm.setMatrixAt(n, _m4.compose(pos.set(b.x, FLOOR_Y + b.h / 2, b.z), q.setFromAxisAngle(new V3(0, 1, 0), R() * 3), sc.set(b.w, b.h, b.d)));
+    const fat = STAGE.env === 'jungle' ? 2.2 : 1;   // 森の木は太く
+    bm.setMatrixAt(n, _m4.compose(pos.set(b.x, FLOOR_Y + b.h / 2, b.z), q.setFromAxisAngle(new V3(0, 1, 0), R() * 3), sc.set(b.w * fat, b.h, b.d * fat)));
     bm.setColorAt(n, tints[(R() * tints.length) | 0]);
   });
   stageRoot.add(bm);
   const rim = new THREE.InstancedMesh(unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), blds.length);
   blds.forEach((b, n) => { bm.getMatrixAt(n, _m4); _m4.decompose(pos, q, sc); pos.y = FLOOR_Y + b.h + 0.4; rim.setMatrixAt(n, _m4.compose(pos, q, sc.set(b.w * 1.02, 0.8, b.d * 1.02))); rim.setColorAt(n, tints[n % tints.length]); });
   if (!STAGE.env || STAGE.env === 'city') stageRoot.add(rim);
+  if (STAGE.env === 'storm') { rim.material.color.setHex(0xff2030); for (let n = 0; n < blds.length; n++) rim.setColorAt(n, _wC.setHex(0xffffff)); stageRoot.add(rim); ENV.blink = rim.material; }   // 嵐: 屋上の赤い航空障害灯（点滅）
 
   const words = [['NEON', '#ff2bd6'], ['ネオン', '#29f3ff'], ['BOOST', '#ffd400'], ['電脳', '#ff2bd6'], ['HYPER', '#29f3ff'], ['脳汁', '#3bff9d'], ['加速', '#ff5a5a'], ['∞ DRIVE', '#29f3ff'], ['FEVER', '#ffd400'], ['TURBO', '#ffd400'], ['神', '#ff2bd6'], ['WOW', '#3bff9d']];
   const nb = Math.round(TR.len / 450);
   for (let k = 0; k < nb; k++) {
-    const [txt, cl] = words[(k + stageIdx * 3) % words.length];
+    const W2 = STAGE.words || words, [txt, cl] = W2[(k + stageIdx * 3) % W2.length];   // コースごとの看板の言葉
     const fr = FR(), at = new V3();
     let placed = false;
     for (let tryN = 0; tryN < 30 && !placed; tryN++) {
@@ -6095,6 +6097,8 @@ const SC = {
 function envGeo() {
   const e = STAGE.env;
   if (e === 'mesa') return new THREE.CylinderGeometry(0.42, 0.6, 1, 7);
+  if (e === 'candy') return new THREE.CapsuleGeometry(0.38, 0.7, 4, 10);   // 脳汁の街: カプセル型のビル
+  if (e === 'jungle') return new THREE.ConeGeometry(0.5, 1, 7);             // 渓谷の森: 大きな木
   if (e === 'crystal') return new THREE.ConeGeometry(0.55, 1, 5);
   if (e === 'ice') return new THREE.ConeGeometry(0.5, 1, 4);
   if (e === 'rock') return new THREE.DodecahedronGeometry(0.62, 0);
@@ -6103,10 +6107,11 @@ function envGeo() {
 }
 function envMat(tex) {
   const e = STAGE.env;
-  if (!e || e === 'city') return new THREE.MeshBasicMaterial({ map: tex });
+  if (!e || e === 'city' || e === 'storm') return new THREE.MeshBasicMaterial({ map: tex, color: e === 'storm' ? 0x6a7a90 : 0xffffff });   // 嵐: 暗い高層ビル
   return new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: e === 'crystal' || e === 'ice', opacity: e === 'crystal' ? 0.72 : e === 'ice' ? 0.9 : 1 });
 }
 const _wP = new V3(), _wV = new V3(), _wC = new THREE.Color();
+let envBM = null;
 const ENV = {
   lightT: 6, windT: 3, gust: 0, warn: 0, dir: 1, hasWind: false,
   build() {
@@ -6122,6 +6127,40 @@ const ENV = {
         im.setColorAt(k, tints[(R() * tints.length) | 0]);
       }
       stageRoot.add(im);
+    }
+    this.blink = this.blink && STAGE.env === 'storm' ? this.blink : null;
+    if (STAGE.env === 'storm') {   // 海の上の吊り橋: 道の両側に高い主塔とケーブル
+      const geos = [], red = [], fr = FR(), R = mulberry32(99 + stageIdx);
+      for (let s = 200; s < goalS - 100; s += 380 + R() * 120) {
+        if (flagAt(s) & (F_LOOP | F_GAP | F_TUNNEL)) continue;
+        frameAt(s, fr); const top = fr.pos.y + 34, H = top - FLOOR_Y;
+        for (const sd of [-1, 1]) {
+          const base = fr.pos.clone().addScaledVector(fr.right, sd * (HALF_W + 4.5));
+          geos.push(new THREE.BoxGeometry(2.4, H, 2.4).translate(base.x, FLOOR_Y + H / 2, base.z));
+          red.push(new THREE.SphereGeometry(0.9, 8, 6).translate(base.x, top + 1.2, base.z));
+          for (const dir of [-1, 1]) {   // 主塔から道へななめに降りるケーブル
+            const a = new V3(base.x, top - 1, base.z), b2 = base.clone().addScaledVector(fr.fwd, dir * 70); b2.y = fr.pos.y + 1;
+            const d = new V3().subVectors(b2, a), L = d.length(), g = new THREE.CylinderGeometry(0.18, 0.18, L, 5);
+            g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.normalize())); g.translate((a.x + b2.x) / 2, (a.y + b2.y) / 2, (a.z + b2.z) / 2); geos.push(g);
+          }
+        }
+        const l = fr.pos.clone().addScaledVector(fr.right, -(HALF_W + 4.5)), r2 = fr.pos.clone().addScaledVector(fr.right, HALF_W + 4.5);
+        const beam = new THREE.BoxGeometry(l.distanceTo(r2), 1.6, 1.6); beam.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(1, 0, 0), new V3().subVectors(r2, l).normalize())); beam.translate((l.x + r2.x) / 2, top - 2, (l.z + r2.z) / 2); geos.push(beam);
+      }
+      if (geos.length) {
+        stageRoot.add(new THREE.Mesh(mergeGeometries(geos.map(g => g.index ? g.toNonIndexed() : g)), new THREE.MeshBasicMaterial({ color: 0x2a3446 })));
+        const rm = new THREE.MeshBasicMaterial({ color: 0xff2030 }); stageRoot.add(new THREE.Mesh(mergeGeometries(red.map(g => g.toNonIndexed())), rm)); this.blink2 = rm;
+      }
+    }
+    if (STAGE.env === 'mesa') {   // 砂漠のサボテン（道のすぐそば）
+      const R = mulberry32(66 + stageIdx), fr = FR(), list = [];
+      for (let k = 0; k < 140; k++) { const s = 80 + R() * (goalS - 160); if (flagAt(s) & (F_LOOP | F_GAP | F_TUNNEL)) continue; frameAt(s, fr); if (fr.up.y < 0.9) continue; const p0 = fr.pos.clone().addScaledVector(fr.right, (R() < 0.5 ? -1 : 1) * (HALF_W + 10 + R() * 26)); list.push([p0, 0.7 + R() * 0.8, R() * 6]); }
+      if (list.length) {
+        const cg = mergeGeometries([new THREE.CapsuleGeometry(0.7, 6, 3, 8).translate(0, 3.7, 0), new THREE.CapsuleGeometry(0.45, 2, 3, 8).translate(1.6, 4.4, 0), new THREE.CapsuleGeometry(0.45, 1.6, 3, 8).rotateZ(Math.PI / 2).translate(0.9, 3.4, 0), new THREE.CapsuleGeometry(0.45, 1.6, 3, 8).translate(-1.4, 5.0, 0), new THREE.CapsuleGeometry(0.45, 1.2, 3, 8).rotateZ(Math.PI / 2).translate(-0.8, 4.2, 0)].map(g => g.toNonIndexed()));
+        const im = new THREE.InstancedMesh(cg, new THREE.MeshBasicMaterial({ color: 0x2f6a34 }), list.length), q = new THREE.Quaternion(), sc = new V3();
+        list.forEach(([p0, z, a], n) => im.setMatrixAt(n, _m4.compose(new V3(p0.x, p0.y - 1.4, p0.z), q.setFromAxisAngle(new V3(0, 1, 0), a), sc.set(z, z, z))));
+        stageRoot.add(im);
+      }
     }
     this.falls = [];
     if (STAGE.water) {   // コース脇の滝（水のカーテン）
@@ -6167,6 +6206,8 @@ const ENV = {
   },
   tick(dt) {
     for (const h of this.wheels || []) h.rotation.z += dt * 0.12;
+    if (STAGE.env === 'storm') { const on = (game.t % 1.6) < 0.25; for (const m of [this.blink, this.blink2]) if (m) m.color.setHex(on ? 0xff2030 : 0x300408); }
+    if (STAGE.env === 'candy' && envBM) envBM.material.color.setHSL((game.t * 0.08) % 1, 0.55, 0.62 + (game.beat || 0) * 0.25);   // 脳汁の街: 色がうねり、ビートで光る
     for (const t of this.falls || []) t.offset.y += dt * 1.6;   // 滝が流れ落ちる
     if (STAGE.water && texRoad) texRoad.offset.y -= dt * 0.9;   // 水路の水が流れる
     if (STAGE.weather === 'fireworks' && game.state !== 'result') {   // 打ち上げ花火
@@ -6196,7 +6237,7 @@ const ENV = {
       if (w === 'dust') spawn(1, () => { _wP.y += Math.random() * 6; emit(_wP, 1, { speed: 0.5, color: 0xffb070, size: 0.3, life: 1.5, vel: _wV.copy(rt).multiplyScalar(6) }); });
     }
     // 稲妻 (ストーム)
-    if (w === 'rain' && STAGE.env === 'city' && st !== 'result') {
+    if (w === 'rain' && (STAGE.env === 'city' || STAGE.env === 'storm') && st !== 'result') {
       this.lightT -= dt;
       if (this.lightT <= 0) { this.lightT = 5 + Math.random() * 7; flash('#dfefff', 0.6); setTimeout(() => { SND.explode(0.3); if (live()) vibSoft(40); }, 350); }
     }
@@ -7292,7 +7333,7 @@ if (DEBUG) window.__game = { game, player, get cars() { return cars; }, get TR()
   setTimeout(() => { const l = document.getElementById('loading'); if (l) l.innerHTML = '<div class="text-center text-sm text-white/80 px-6">読み込みに失敗しました。<br>インターネット接続を確認して再読み込みしてください。</div>'; }, 15000);
 </script>
 
-<div id="copyright" style="position:fixed;left:0;right:0;bottom:2px;text-align:center;font-size:10px;letter-spacing:.08em;color:rgba(255,255,255,.35);pointer-events:none;z-index:5">© 2026 NEON SKYWAY. All rights reserved. <span id="verTxt">ver 2026.11.27l</span></div>
+<div id="copyright" style="position:fixed;left:0;right:0;bottom:2px;text-align:center;font-size:10px;letter-spacing:.08em;color:rgba(255,255,255,.35);pointer-events:none;z-index:5">© 2026 NEON SKYWAY. All rights reserved. <span id="verTxt">ver 2026.12.03a</span></div>
 
 <style id="proSkin">
 /* =====================================================================
