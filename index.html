@@ -554,6 +554,7 @@
     </div>
     <div id="titleMenu" class="mt-3 sm:mt-6 flex flex-wrap items-center justify-center gap-3">
       <button id="btnStart" class="start-btn text-base sm:text-xl">START</button>
+      <button id="btnGP" class="mbtn"><i data-i="trophy"></i>グランプリ</button>
       <button id="btnTA" class="mbtn"><i data-i="flag"></i>タイムアタック</button>
       <button id="btnDaily" class="mbtn"><i data-i="mission"></i>日替わり縛り</button>
       <button id="btnPractice" class="mbtn"><i data-i="target"></i>練習</button>
@@ -714,7 +715,7 @@
       <div id='rCoach' class='mt-1.5 hidden'></div>
       <div id='rMsgs' class='mt-1 flex flex-wrap gap-1'></div>
       <div id="rStand" class="mt-2 grid grid-cols-2 gap-x-4 text-[10px] sm:text-xs tabular-nums"></div>
-      <div id="netSer"></div>
+      <div id="netSer"></div><div id="gpRes"></div>
       <div id="rBtns" class="mt-2 flex gap-3">
         <button id="btnReplay" class="start-btn !px-5 !py-1.5 text-sm !tracking-[.2em]">REPLAY</button>
         <button id="btnRank" class="mbtn hidden"><i data-i="trophy"></i>ランキング</button>
@@ -4361,6 +4362,77 @@ const Rival = {
     return won;
   },
 };
+/* ---- やり込み: ドライバーレーティング（強い相手に勝つほど上がる数字）とグランプリ（カップ戦） ---- */
+const RATE = { start: 1000, k: 40, lv: { 1: 700, 2: 1000, 3: 1300, 4: 1600, 5: 1900, 6: 2200, 7: 2500 },
+  tiers: [[0, 'ROOKIE', '#9aa0b0'], [900, 'BRONZE', '#c98a4a'], [1200, 'SILVER', '#cfd6e6'], [1500, 'GOLD', '#ffd60a'], [1800, 'PLATINUM', '#7fe8ff'], [2100, 'DIAMOND', '#c264ff'], [2400, 'LEGEND', '#ff1e56']] };
+const Rating = {
+  get v() { return Math.round(PF.dr ?? RATE.start); },
+  tier(v = this.v) { let t = RATE.tiers[0]; for (const x of RATE.tiers) if (v >= x[0]) t = x; return t; },
+  // 順位（0〜1）と、その難易度の相手の強さから増減を決める。CPU 3台未満・タイムアタック・練習・2P では動かない
+  apply(rank, n, skip, assisted) {
+    if (skip || n < 4 || game.split || game.practice || game.tut || game.daily) return null;
+    const cur = PF.dr ?? RATE.start, opp = NET.racing ? cur : RATE.lv[game.lv] || 1000, S = (n - rank) / (n - 1), E = 1 / (1 + 10 ** ((opp - cur) / 400));
+    let d = Math.round(RATE.k * (S - E)); if (d > 0 && assisted) d = Math.round(d * 0.5);
+    const t0 = this.tier(cur); PF.dr = Math.max(0, cur + d); PF.drMax = Math.max(PF.drMax || 0, PF.dr);
+    const t1 = this.tier(); return { d, v: this.v, up: t1[0] > t0[0], tier: t1 };
+  },
+  chip() { const t = this.tier(); return `<span class='dr-chip' style='--dc:${t[2]}'><b>${t[1]}</b>${this.v}</span>`; },
+};
+const GP_CUPS = [{ n: 'NEON CUP', jp: 'ネオンカップ', st: [0, 1, 2] }, { n: 'STORM CUP', jp: 'ストームカップ', st: [4, 5, 7] }, { n: 'DREAM CUP', jp: 'ドリームカップ', st: [8, 9, 3, 6] }];
+const GP_PTS = [15, 12, 10, 8, 6, 5, 4, 3, 2, 1, 1, 1, 1];
+const GP_RW = [[600, 2], [300, 1], [150, 0]];   // 総合1〜3位の [ネオン, チケット]
+const GP = {
+  cur: null,
+  el() { let e = $('gpPanel'); if (!e) { e = document.createElement('div'); e.id = 'gpPanel'; e.className = 'jp'; document.body.appendChild(e); } return e; },
+  best(k, lv = game.lv) { return (PF.gp || {})[k + '_' + lv] || 0; },
+  cupIcon(p) { return p ? `<b class='gp-tr t${p}'>${['', 'GOLD', 'SILVER', 'BRONZE'][p]}</b>` : `<b class='gp-tr'>—</b>`; },
+  open() {
+    SND.init(); const e = this.el();
+    e.innerHTML = `<div class='gp-box'><div class='gp-h'>GRAND PRIX<small>カップ戦 ／ CPU: ${LV().name}（難易度はステージ選択で変えられます）</small></div>
+      <div class='gp-cups'>${GP_CUPS.map((c, k) => `<button class='gp-cup' data-k='${k}'><i>${String(k + 1).padStart(2, '0')}</i><b>${c.n}</b><span>${c.jp}・${c.st.length}レース</span><em>${c.st.map(i => STAGES[i].jp).join(' → ')}</em>${this.cupIcon(this.best(k))}</button>`).join('')}</div>
+      <div class='gp-foot'><span>順位ごとのポイント ${GP_PTS.slice(0, 6).join('・')}… の合計で総合優勝を決めます。CPU は5台以上になります。</span><button class='mbtn' id='gpClose'>戻る</button></div></div>`;
+    e.classList.add('show');
+    $('gpClose').onclick = () => { e.classList.remove('show'); SND.tick(); };
+    e.querySelectorAll('.gp-cup').forEach(b => b.onclick = () => { e.classList.remove('show'); this.start(+b.dataset.k); });
+  },
+  start(k) {
+    setSplit(false); game.netEdit = false; Modes.clear();
+    this.cur = { k, i: 0, pts: {}, cpu0: game.nCpu }; if (game.nCpu < 5) game.nCpu = 5;
+    this.go();
+  },
+  go() { const st = GP_CUPS[this.cur.k].st[this.cur.i]; if (st !== stageIdx) { buildStage(st); game.stage = st; } startGame(); const C = GP_CUPS[this.cur.k]; setTimeout(() => toast(`${C.n}　ROUND ${this.cur.i + 1} / ${C.st.length}`, '#ffd60a', 3200), 600); },
+  key(c) { return c.isPlayer ? 'YOU' : c.name; },
+  table() { return Object.entries(this.cur.pts).sort((a, b) => b[1] - a[1]); },
+  onResult() {
+    if (!this.cur) return;
+    for (const c of cars) { const k = this.key(c); this.cur.pts[k] = (this.cur.pts[k] || 0) + (GP_PTS[c.rank - 1] || 0); }
+  },
+  render() {
+    const box = $('gpRes'), btn = $('btnSerNext');
+    if (!this.cur) { if (box) box.innerHTML = ''; return; }
+    const C = GP_CUPS[this.cur.k], last = this.cur.i >= C.st.length - 1, T = this.table();
+    box.innerHTML = `<div class='gp-st'><div class='gp-sth'>${C.n}　ROUND ${this.cur.i + 1}/${C.st.length}　POINTS</div>${T.slice(0, 6).map(([n, p], i) => `<div class='${n === 'YOU' ? 'me' : ''}'><i>${i + 1}</i><span>${escHtml(n)}</span><b>${p}</b></div>`).join('')}</div>`;
+    btn.classList.remove('hidden'); btn.textContent = last ? '表彰式 ▶' : 'NEXT ROUND ▶'; $('btnReplay').classList.add('hidden');
+  },
+  next() {
+    const C = GP_CUPS[this.cur.k];
+    if (this.cur.i < C.st.length - 1) { this.cur.i++; this.go(); return; }
+    const T = this.table(), place = T.findIndex(x => x[0] === 'YOU') + 1, k = this.cur.k, key = k + '_' + game.lv, rw = GP_RW[place - 1];
+    PF.gp = PF.gp || {}; const first = !PF.gp[key] || place < PF.gp[key];
+    if (place <= 3 && first) PF.gp[key] = place;
+    if (rw) { PF.neon += rw[0]; PF.tix += rw[1]; }
+    if (place === 1) PF.tot.gpWin = (PF.tot.gpWin || 0) + 1;
+    game.nCpu = this.cur.cpu0; this.cur = null; const msgs = []; checkAch(msgs); savePF();
+    const e = this.el();
+    e.innerHTML = `<div class='gp-box pod'><div class='gp-h'>${C.n}<small>FINAL STANDINGS ／ CPU: ${LV().name}</small></div>
+      <div class='gp-pod'>${[1, 0, 2].map(i => T[i] ? `<div class='p${i + 1} ${T[i][0] === 'YOU' ? 'me' : ''}'><span>${escHtml(T[i][0])}</span><b>${T[i][1]}pt</b><i>${i + 1}</i></div>` : '').join('')}</div>
+      <div class='gp-res'>${place === 1 ? 'CHAMPION!!' : place <= 3 ? `PODIUM — ${place}位` : `総合 ${place}位`}${rw ? `　${NE()}+${rw[0]}${rw[1] ? ` ${TK()}+${rw[1]}` : ''}` : ''}${place <= 3 ? `　${this.cupIcon(place)}` : ''}</div>
+      <div class='gp-foot'><span>${place <= 3 ? (first ? 'トロフィーを獲得しました。' : 'このカップの自己ベストは更新なし。') : '3位以内でトロフィーがもらえます。'}</span><button class='start-btn !px-6 !py-2 text-sm' id='gpEnd'>OK</button></div></div>`;
+    e.classList.add('show'); if (place === 1) { SND.jackpot?.(); Show.flag(true); } else SND.fanfare?.();
+    $('gpEnd').onclick = () => { e.classList.remove('show'); toTitle(); if (msgs.length) showMsgs?.(msgs, 300); };
+  },
+  clear() { if (this.cur) { game.nCpu = this.cur.cpu0; this.cur = null; } const b = $('gpRes'); if (b) b.innerHTML = ''; },
+};
 function startGame() {
   SND.init(); Voice.unlock(); game.netGo = 0;
   if (isTouch) { try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
@@ -4441,7 +4513,7 @@ function showResult() {
   const isNew = score > bestFor();
   if (isNew) store.set(bestKey(), score);
   $('rNew').classList.toggle('hidden', !isNew);
-  Meta.onResult(score, r);
+  GP.onResult(); Meta.onResult(score, r); GP.render();
   showBest();
   const t0 = performance.now();
   (function count() { const k = Math.min(1, (performance.now() - t0) / 1200); $('rScore').textContent = Math.floor(score * smooth(k)).toLocaleString(); if (k < 1) requestAnimationFrame(count); })();
@@ -4452,7 +4524,7 @@ function toTitle() {
   if (game.split) setSplit(false);
   $('hud2').classList.add('hidden');
   SND.stopUser && SND.ctx && SND.stopUser();
-  TUT.cleanup(); Modes.clear(); game.state = 'title'; paused = false; Meta.renderChip(); $('hud').classList.add('hidden'); showOnly('title');
+  TUT.cleanup(); Modes.clear(); GP.clear(); game.state = 'title'; paused = false; Meta.renderChip(); $('hud').classList.add('hidden'); showOnly('title');
   setupRace(game.nCpu); for (const c of cars) c.v = 40; SND.startMusic('title');
   if (Voice.synth) Voice.synth.cancel();
 }
@@ -4467,6 +4539,7 @@ function togglePause(force) {
   input.touches.clear(); input.kl = input.kr = false;
 }
 $('btnStart').addEventListener('click', () => { setSplit(false); game.netEdit = false; openStageSel(); });
+$('btnGP').addEventListener('click', () => GP.open());
 $('btn2P').addEventListener('click', () => { setSplit(true); game.netEdit = false; openStageSel(); });
 $('btnOnline').addEventListener('click', () => { setSplit(false); game.netEdit = false; openNet(); });
 $('netBack').addEventListener('click', async () => { if (NET.r) await netLeave(true); toTitle(); });
@@ -4475,7 +4548,7 @@ $('netJoin').addEventListener('click', () => netEnter($('netCode').value, false)
 $('netCode').addEventListener('keydown', e => { if (e.key === 'Enter') netEnter($('netCode').value, false); });
 $('netLeave').addEventListener('click', () => netLeave());
 $('netStart').addEventListener('click', () => { if (NET.host && NET.ser && NET.ser.done) NET.ser = null; netHostStart(); });
-$('btnSerNext').addEventListener('click', () => { SND.tick(); NetSeries.next(); });
+$('btnSerNext').addEventListener('click', () => { SND.tick(); if (GP.cur) GP.next(); else NetSeries.next(); });
 document.querySelectorAll('#netModes button').forEach(b => b.addEventListener('click', () => {
   if (!NET.host) { netStatus('モードはホストが決めます。'); return; }
   NET.md = b.dataset.md; NET.ser = null; netPresence({ md: NET.md, ser: null }); SND.tick(); renderNet();
@@ -5451,6 +5524,8 @@ COS.push(
   { id: 'T_100WIN', k: 'title', n: '百戦錬磨', r: 'SSR', g: false }, { id: 'T_EMPEROR', k: 'title', n: '無敗の帝王', r: 'UR', g: false }, { id: 'T_SLOTJ', k: 'title', n: 'スロット中毒', r: 'SR', g: false },
   { id: 'T_LUCKY', k: 'title', n: '豪運', r: 'UR', g: false }, { id: 'T_PERFECT', k: 'title', n: '皆勤賞', r: 'SSR', g: false }, { id: 'T_ALLCAR', k: 'title', n: 'オールラウンダー', r: 'UR', g: false },
   { id: 'T_HCKING', k: 'title', n: 'ハードコアの覇者', r: 'UR', g: false }, { id: 'T_MATSURI', k: 'title', n: 'お祭り男', r: 'SR', g: false }, { id: 'T_SNIPER', k: 'title', n: '百発百中', r: 'SSR', g: false },
+  { id: 'T_DR1', k: 'title', n: 'ゴールドドライバー', r: 'SR', g: false }, { id: 'T_DR2', k: 'title', n: 'ダイヤモンドドライバー', r: 'SSR', g: false }, { id: 'T_DR3', k: 'title', n: 'レジェンドドライバー', r: 'UR', g: false },
+  { id: 'T_GP1', k: 'title', n: 'カップ王者', r: 'SSR', g: false }, { id: 'T_GP2', k: 'title', n: 'グランドスラム', r: 'UR', g: false }, { id: 'T_RIVAL', k: 'title', n: 'ライバルキラー', r: 'SSR', g: false },
   // アンダーネオン（車の下の光）
   { id: 'NE_NONE', k: 'neon', n: 'カスタムの色', r: 'N', g: false },
   { id: 'NE_RED', k: 'neon', n: 'レッド', r: 'N', c: 0xff2050 }, { id: 'NE_GRN', k: 'neon', n: 'グリーン', r: 'N', c: 0x3bff9d }, { id: 'NE_BLU', k: 'neon', n: 'ブルー', r: 'N', c: 0x3b6bff },
@@ -5535,6 +5610,12 @@ const ACH = [
   { id: 'hcAll', n: 'ハードコアの覇者', d: 'HARDCORE で全コース優勝', f: () => STAGES.every((_, i) => PF.skill?.hc?.[i]), p: () => [STAGES.filter((_, i) => PF.skill?.hc?.[i]).length, STAGES.length], rw: 15000, title: 'T_HCKING' },
   cnt('fever500', 'お祭り男', 'フィーバー通算500回', 'fever', 500, 3000, 'T_MATSURI'),
   cnt('hit1000', '百発百中', 'アイテム命中 通算1,000回', 'hit', 1000, 4000, 'T_SNIPER'),
+  { id: 'dr1', n: 'ゴールドドライバー', d: 'ドライバーレーティング 1500 に到達', f: () => (PF.drMax || 0) >= 1500, p: () => [Math.min(PF.drMax || Rating.v, 1500), 1500], rw: 1500, title: 'T_DR1' },
+  { id: 'dr2', n: 'ダイヤモンドドライバー', d: 'ドライバーレーティング 2100 に到達', f: () => (PF.drMax || 0) >= 2100, p: () => [Math.min(PF.drMax || Rating.v, 2100), 2100], rw: 4000, title: 'T_DR2' },
+  { id: 'dr3', n: 'レジェンドドライバー', d: 'ドライバーレーティング 2400 に到達', f: () => (PF.drMax || 0) >= 2400, p: () => [Math.min(PF.drMax || Rating.v, 2400), 2400], rw: 10000, title: 'T_DR3' },
+  { id: 'gp1', n: 'カップ王者', d: 'エキスパート以上でグランプリを総合優勝', f: () => Object.entries(PF.gp || {}).some(([k, v]) => v === 1 && +k.split('_')[1] >= 4), rw: 3000, title: 'T_GP1' },
+  { id: 'gp2', n: 'グランドスラム', d: '鬼以上で3つのカップすべて総合優勝', f: () => GP_CUPS.every((_, k) => [5, 6, 7].some(l => (PF.gp || {})[k + '_' + l] === 1)), p: () => [GP_CUPS.filter((_, k) => [5, 6, 7].some(l => (PF.gp || {})[k + '_' + l] === 1)).length, 3], rw: 10000, title: 'T_GP2' },
+  cnt('rival100', 'ライバルキラー', 'ライバルに通算100回勝つ', 'rival', 100, 3000, 'T_RIVAL'),
   { id: 'lv50', n: '生ける伝説', d: 'レベル100に到達', f: () => PF.lv >= 100, p: () => [PF.lv, 100], rw: 10000, title: 'T_LV50' },
   { id: 'comp', n: 'コンプリート', d: 'スロット景品を全部そろえる（GODを除く）', f: () => COS.every(c => c.g === false || c.r === 'GOD' || PF.owned[c.id]), rw: 5000 },
   { id: 'god777', n: 'GOD降臨', d: '？？？', secret: true, f: t => (t.god777 || 0) >= 1, rw: 7777 },
@@ -6775,7 +6856,7 @@ const Meta = {
   gradeTag(i) { const cr = CourseRank.tag(i); if (game.mode === 'ta') return TA.cardTag(i) + (cr ? ' ' + cr : ''); const g = PF.grade[i]; return (g ? `<b class='g-${gcls(g)} italic'>${g}</b>` : '') + (cr ? ` <span class='text-[9px] text-white/50'>COURSE</span>${cr}` : ''); },
   renderChip() {
     const need = needXP(PF.lv);
-    $('profChip').innerHTML = `<div class='flex items-center gap-2 whitespace-nowrap'><span class='font-black neon-cyan text-sm'>Lv.${PF.lv}</span><div class='xpbar w-16 sm:w-24'><i style='width:${(PF.xp / need * 100).toFixed(1)}%'></i></div><span class='text-[11px] font-black text-cyan-200'>${NE()} ${PF.neon.toLocaleString()}</span><span class='text-[11px] font-black text-yellow-200'>${TK()} ${PF.tix}</span></div><div class='pc-title jp text-[10px] ${PF.eq.title === 'T_DEV' ? 'text-yellow-300 font-black' : 'text-fuchsia-200'} mt-0.5'>${PF.eq.title === 'T_DEV' ? '👑' : ''}「${COS_BY[PF.eq.title]?.n || ''}」</div>`;
+    $('profChip').innerHTML = `<div class='flex items-center gap-2 whitespace-nowrap'><span class='font-black neon-cyan text-sm'>Lv.${PF.lv}</span>${Rating.chip()}<div class='xpbar w-16 sm:w-24'><i style='width:${(PF.xp / need * 100).toFixed(1)}%'></i></div><span class='text-[11px] font-black text-cyan-200'>${NE()} ${PF.neon.toLocaleString()}</span><span class='text-[11px] font-black text-yellow-200'>${TK()} ${PF.tix}</span></div><div class='pc-title jp text-[10px] ${PF.eq.title === 'T_DEV' ? 'text-yellow-300 font-black' : 'text-fuchsia-200'} mt-0.5'>${PF.eq.title === 'T_DEV' ? '👑' : ''}「${COS_BY[PF.eq.title]?.n || ''}」</div>`;
     const left = ensureDaily().list.filter(m => !m.done).length;
     $('badgeMis').textContent = left ? String(left) : '';
     $('badgeGacha').textContent = PF.neon >= 300 || PF.tix > 0 ? '!' : '';
@@ -6834,6 +6915,7 @@ const Meta = {
     if (win1 && game.lv === 6) add('godWin', 1);
     if (GRADES.indexOf(grade) > GRADES.indexOf(PF.grade[stageIdx])) PF.grade[stageIdx] = grade;
     PF.neon += neon;
+    { const dr = Rating.apply(r, cars.length, !!taRes, assisted); if (dr) { msgs.push([`DRIVER RATING ${dr.v}（${dr.d >= 0 ? '+' : ''}${dr.d}）　${dr.tier[1]}`, dr.d >= 0 ? dr.tier[2] : '#9aa0b0']); if (dr.up) { msgs.push([`${I('up')} ランクアップ！ ${dr.tier[1]} ドライバー`, dr.tier[2]]); PF.tix++; } } }
     const D = ensureDaily(), val = { coins: game.coins, drift: RUN.drift || 0, trick: RUN.trick || 0, win: r === 1 && !taRes ? 1 : 0, smash: RUN.smash || 0, near: RUN.near || 0, rankS: RUN.rankS || 0, rankMax: RUN.rankMax || 0, race: 1, hit: RUN.hit || 0, fever: RUN.fever || 0, ring: RUN.ring || 0, slotHit: RUN.slotHit || 0, pass: RUN.pass || 0 };
     for (const m of D.list) {
       if (m.done) continue;
@@ -7500,7 +7582,7 @@ if (DEBUG) window.__game = { game, player, get cars() { return cars; }, get TR()
   setTimeout(() => { const l = document.getElementById('loading'); if (l) l.innerHTML = '<div class="text-center text-sm text-white/80 px-6">読み込みに失敗しました。<br>インターネット接続を確認して再読み込みしてください。</div>'; }, 15000);
 </script>
 
-<div id="copyright" style="position:fixed;left:0;right:0;bottom:2px;text-align:center;font-size:10px;letter-spacing:.08em;color:rgba(255,255,255,.35);pointer-events:none;z-index:5">© 2026 NEON SKYWAY. All rights reserved. <span id="verTxt">ver 2026.12.17a</span></div>
+<div id="copyright" style="position:fixed;left:0;right:0;bottom:2px;text-align:center;font-size:10px;letter-spacing:.08em;color:rgba(255,255,255,.35);pointer-events:none;z-index:5">© 2026 NEON SKYWAY. All rights reserved. <span id="verTxt">ver 2026.12.17b</span></div>
 
 <style id="proSkin">
 /* =====================================================================
@@ -7750,6 +7832,35 @@ body,button,input,select,textarea{font-family:'Saira Condensed','Zen Kaku Gothic
 /* スロット筐体もカクカクに */
 .cab,.slotroom .cab{clip-path:polygon(0 18px,18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
 #gFx.slotroom{background:radial-gradient(ellipse at 50% 30%,#1a1408 0%,#060609 70%) !important}
+/* ---- レーティングとグランプリ ---- */
+.dr-chip{display:inline-flex;align-items:center;gap:5px;font-style:italic;font-weight:900;font-size:12px;color:#fff;background:#000;padding:0 8px 0 0;clip-path:var(--slant)}
+.dr-chip b{background:var(--dc);color:#000;padding:0 8px;font-size:10px;letter-spacing:.08em}
+#gpPanel{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(3,3,6,.9);padding:10px}
+#gpPanel.show{display:flex}
+.gp-box{width:min(96vw,820px);max-height:96vh;overflow-y:auto;background:var(--k1);background-image:var(--carbon);border-top:4px solid var(--red);padding:14px 16px;clip-path:var(--cut)}
+.gp-h{font-style:italic;font-weight:900;font-size:clamp(26px,7vh,44px);line-height:1;color:#fff;text-shadow:3px 3px 0 var(--red)}
+.gp-h small{display:block;font-size:11px;font-weight:700;color:rgba(255,255,255,.65);text-shadow:none;margin-top:4px;font-style:normal}
+.gp-cups{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.gp-cup{position:relative;text-align:left;background:var(--k2);padding:10px 12px 12px;display:flex;flex-direction:column;gap:2px;min-height:120px;box-shadow:inset 0 4px 0 var(--kl);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.gp-cup:hover,.gp-cup:active{box-shadow:inset 0 4px 0 var(--yel);background:var(--k3)}
+.gp-cup i{font-style:italic;font-weight:900;color:var(--yel);font-size:12px}
+.gp-cup b{font-style:italic;font-weight:900;font-size:22px;color:#fff;line-height:1}
+.gp-cup span{font-size:11px;color:rgba(255,255,255,.7)}.gp-cup em{font-size:10px;color:rgba(255,255,255,.5);font-style:normal;line-height:1.3}
+.gp-tr{position:absolute;right:10px;bottom:16px;font-size:10px !important;font-style:italic;padding:1px 8px;background:var(--k0);color:rgba(255,255,255,.4) !important}
+.gp-tr.t1{background:var(--yel);color:#000 !important}.gp-tr.t2{background:#cfd6e6;color:#000 !important}.gp-tr.t3{background:#c98a4a;color:#000 !important}
+.gp-res .gp-tr{position:static}
+.gp-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:11px;color:rgba(255,255,255,.6)}
+.gp-st{margin-top:6px;background:var(--k2);padding:6px 10px;font-size:12px}
+.gp-sth{font-style:italic;font-weight:900;color:var(--yel);letter-spacing:.08em;font-size:11px;margin-bottom:2px}
+.gp-st>div:not(.gp-sth){display:flex;gap:8px;align-items:center;line-height:1.5}.gp-st i{width:16px;font-style:italic;font-weight:900;color:rgba(255,255,255,.5)}.gp-st span{flex:1}.gp-st b{font-style:italic}
+.gp-st .me{color:var(--cya);font-weight:900}
+.gp-pod{display:flex;align-items:flex-end;justify-content:center;gap:6px;margin-top:14px;height:min(40vh,170px)}
+.gp-pod>div{width:28%;background:var(--k3);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:6px;position:relative;font-style:italic}
+.gp-pod .p1{height:100%;box-shadow:inset 0 5px 0 var(--yel)}.gp-pod .p2{height:74%;box-shadow:inset 0 5px 0 #cfd6e6}.gp-pod .p3{height:56%;box-shadow:inset 0 5px 0 #c98a4a}
+.gp-pod span{font-weight:900;color:#fff;font-size:15px}.gp-pod b{color:var(--yel);font-size:12px}.gp-pod i{position:absolute;bottom:0;font-size:54px;font-weight:900;color:rgba(255,255,255,.12);line-height:1}
+.gp-pod .me span{color:var(--cya)}
+.gp-res{text-align:center;font-style:italic;font-weight:900;font-size:22px;color:#fff;margin-top:10px}
+@media (max-width:560px){.gp-cups{grid-template-columns:1fr}}
 /* ---- 走行中の演出 ---- */
 #secTag{position:absolute;left:50%;top:104px;transform:translateX(-50%) skewX(-10deg);display:flex;align-items:stretch;font-style:italic;font-weight:900;font-size:18px;opacity:0;pointer-events:none;background:var(--k0)}
 #secTag b{color:#000;padding:2px 10px}#secTag span{color:#fff;padding:2px 12px}#secTag i{padding:2px 12px 2px 0;font-style:italic}
