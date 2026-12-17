@@ -483,7 +483,7 @@
   <div id="tauntPick" class="pointer-events-auto"></div>
   <div id="stampIn"></div>
   <div class="absolute top-2 right-3 sm:top-4 sm:right-5 flex items-start gap-2">
-    <canvas id="minimap" width="240" height="170" class="w-[104px] h-[74px] sm:w-[150px] sm:h-[106px] rounded-lg bg-black/45 border border-cyan-400/40"></canvas>
+    <canvas id="minimap" width="480" height="340" class="w-[104px] h-[74px] sm:w-[150px] sm:h-[106px] rounded-lg bg-black/45 border border-cyan-400/40"></canvas>
     <div class="flex flex-col gap-2">
       <button id="btnPause" class="pointer-events-auto w-9 h-9 rounded-full border border-white/40 bg-black/40 text-white font-black text-xs">II</button>
       <button id="btnMute" class="pointer-events-auto w-9 h-9 rounded-full border border-white/40 bg-black/40 text-base flex items-center justify-center"><i data-i="sound"></i></button>
@@ -966,7 +966,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ==
    ===================================================================== */
 const canvas = $('three');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
-const PR = Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 2);
+const PR = Math.min(devicePixelRatio || 1, 2);   // スマホも 2 倍まで（前は 1.5 倍でぼやけていた）。重いときは画質の自動調整で下がる
 renderer.setPixelRatio(PR);
 renderer.setSize(innerWidth, innerHeight);
 // 映画のような色の出し方（明るい所が白飛びせず、ネオンがにじむ）
@@ -1481,6 +1481,7 @@ function checkCourse() {
 /* =====================================================================
    4. コースのメッシュ (テーマ色はステージごと)
    ===================================================================== */
+function stexHD(w, h, draw, repeat) { return stex(w * 2, h * 2, c => { c.scale(2, 2); draw(c, w, h); }, repeat); }   // 2倍の細かさで描く（路面など）
 function stex(w, h, draw, repeat) { const t = canvasTex(w, h, draw, repeat); t.userData.stage = true; return t; }
 const texRail = canvasTex(8, 64, (c, w, h) => {
   const g = c.createLinearGradient(0, 0, 0, h);
@@ -1538,11 +1539,11 @@ function buildTrackMeshes() {
   const th = STAGE.theme;
   // 路面: 濡れたアスファルト（ネオンが映り込む）＋白線は自分で光る
   const R0 = mulberry32(99);
-  texRoad = STAGE.water ? stex(256, 512, (c, w, h) => {   // 水路: 流れる水面（ENV.tick でスクロール）
+  texRoad = STAGE.water ? stexHD(256, 512, (c, w, h) => {   // 水路: 流れる水面（ENV.tick でスクロール）
     const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#0a3a4a'); g.addColorStop(0.5, '#0f5a6e'); g.addColorStop(1, '#0a3a4a'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 140; i++) { const x = R0() * w, y = R0() * h, L = 20 + R0() * 60; c.strokeStyle = `rgba(220,250,255,${0.08 + R0() * 0.25})`; c.lineWidth = 1 + R0() * 2; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + 6, y + L * 0.3, x - 6, y + L * 0.6, x + 2, y + L); c.stroke(); }
     c.fillStyle = 'rgba(235,250,255,.75)'; c.fillRect(17, 0, 4, h); c.fillRect(w - 21, 0, 4, h);
-  }, true) : stex(256, 512, (c, w, h) => {
+  }, true) : stexHD(256, 512, (c, w, h) => {
     c.fillStyle = '#2a2734'; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 9000; i++) { const v = 18 + R0() * 34 | 0; c.fillStyle = `rgba(${v},${v},${v + 6},${0.35 + R0() * 0.4})`; c.fillRect(R0() * w, R0() * h, 1 + R0() * 1.6, 1 + R0() * 1.6); }   // 骨材の粒
     c.fillStyle = 'rgba(0,0,0,.25)'; for (const x of [w * 0.3, w * 0.7]) c.fillRect(x - 14, 0, 28, h);   // タイヤの通り道（少し黒い）
@@ -1550,7 +1551,7 @@ function buildTrackMeshes() {
     c.fillStyle = 'rgba(235,235,245,.85)'; for (const x of [w / 3, w * 2 / 3]) { c.fillRect(x - 2.5, 30, 5, 150); c.fillRect(x - 2.5, 286, 5, 150); }
     c.fillRect(17, 0, 4, h); c.fillRect(w - 21, 0, 4, h);
   }, true);
-  const texRoadE = stex(256, 512, (c, w, h) => {   // 光る部分だけ（白線をテーマ色でうっすら発光）
+  const texRoadE = stexHD(256, 512, (c, w, h) => {   // 光る部分だけ（白線をテーマ色でうっすら発光）
     c.fillStyle = '#0d0a16'; c.fillRect(0, 0, w, h);   // 路面がまっ暗にならないよう、ほんのり発光
     c.fillStyle = th.lane; c.globalAlpha = 0.8; for (const x of [w / 3, w * 2 / 3]) { c.fillRect(x - 2.5, 30, 5, 150); c.fillRect(x - 2.5, 286, 5, 150); }
     c.fillStyle = th.edge; c.globalAlpha = 0.7; c.fillRect(17, 0, 4, h); c.fillRect(w - 21, 0, 4, h);
@@ -2285,7 +2286,7 @@ const Q_MODE = (() => { const v = store.get('ns_quality', 'auto'); return [0, 1,
 let quality = Q_MODE === 'auto' ? 2 : Q_MODE;   // 2: bloom+blur, 1: blur only, 0: 直描画
 function applyQuality() {
   bloomPass.enabled = quality >= 2;
-  renderer.setPixelRatio(quality === 0 ? 1 : PR); composer.setPixelRatio(renderer.getPixelRatio()); resize();
+  renderer.setPixelRatio(quality === 0 ? Math.min(PR, 1.25) : quality === 1 ? Math.min(PR, 1.6) : PR); composer.setPixelRatio(renderer.getPixelRatio()); resize();
 }
 
 /* =====================================================================
@@ -3063,7 +3064,7 @@ function startBoost(c, dur, free) {
   if (free) c.padT = Math.max(c.padT, dur); else c.boostT = Math.max(c.boostT, dur);
   if (c.isPlayer) {
     cam.kick = Math.max(cam.kick, was ? 6 : 18);
-    flash('#29f3ff', 0.35);
+    flash('#29f3ff', 0.35); if (!was) Fx.ring(c);
   }
   if (nearCam(c)) emit(c.pos, c.isPlayer ? 40 : 15, { speed: 18, color: 0x29f3ff, color2: 0xff2bd6, size: 0.8, life: 0.5 });
 }
@@ -4109,7 +4110,7 @@ function updateWorld(dt) {
 /* =====================================================================
    16. HUD
    ===================================================================== */
-const speedo = $('speedo').getContext('2d'), mini = $('minimap').getContext('2d'), lines = $('lines'), lctx = lines.getContext('2d');
+const speedo = $('speedo').getContext('2d'), mini = $('minimap').getContext('2d', { alpha: true }), lines = $('lines'), lctx = lines.getContext('2d');
 let lastKmh = -1, lastBoostState = null; const hudCache = {};
 function setHTML(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).innerHTML = v; } }
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
@@ -4136,7 +4137,7 @@ function drawSpeedo(kmh, b) {
   if (b) { c.fillStyle = '#ff1e56'; c.fillRect(120, 158, 164, 26); c.fillStyle = '#fff'; c.font = 'italic 900 22px "Saira Condensed", sans-serif'; c.textAlign = 'center'; c.fillText('BOOST', 202, 179); }
   c.restore();
 }
-const miniBase = document.createElement('canvas'); miniBase.width = 240; miniBase.height = 170;
+const miniBase = document.createElement('canvas'); miniBase.width = 480; miniBase.height = 340; miniBase.getContext('2d').scale(2, 2); mini.scale(2, 2);   // ミニマップも2倍の細かさ
 let mapXf = () => [0, 0];
 function buildMinimap() {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -4156,7 +4157,7 @@ function buildMinimap() {
 }
 const hex = n => '#' + new THREE.Color(n).getHexString();
 function drawMini() {
-  mini.clearRect(0, 0, 240, 170); mini.drawImage(miniBase, 0, 0);
+  mini.clearRect(0, 0, 240, 170); mini.drawImage(miniBase, 0, 0, 240, 170);
   for (const c of cars) if (!c.isPlayer) { const [x, y] = mapXf(c.pos); mini.fillStyle = hex(c.color); mini.beginPath(); mini.arc(x, y, 3.2, 0, 7); mini.fill(); }
   const [x, y] = mapXf(player.pos);
   mini.fillStyle = '#fff'; mini.shadowColor = '#29f3ff'; mini.shadowBlur = 12; mini.beginPath(); mini.arc(x, y, 5, 0, 7); mini.fill(); mini.shadowBlur = 0;
@@ -4269,6 +4270,39 @@ function computeRanks() {
   const arr = [...cars].sort((a, b) => key(b) - key(a));
   arr.forEach((c, i) => c.rank = i + 1); return arr;
 }
+/* ---- 走行中の演出: セクタータイム・衝撃波・スピードの集中線・スローモーション ---- */
+const Fx = {
+  lastT: 0, ringM: null, ringT: 0, vigEl: null, lastRank: 0,
+  reset() { this.lastT = 0; this.k = 0; this.lastRank = 0; game.slowT = 0; },
+  // チェックポイントごとのセクタータイム（自己ベストより速いと紫、近いと緑、遅いと黄）
+  sector() {
+    if (game.mode === 'ta' || game.practice || game.tut) return;
+    const t = game.elapsed - this.lastT; this.lastT = game.elapsed; const k = this.k++;
+    const key = `${stageIdx}_${k}`, all = store.get('ns_sec', {}), best = all[key];
+    const d = best ? t - best : 0, col = !best || d < 0 ? '#c264ff' : d < 0.4 ? '#14ff6a' : '#ffd60a';
+    if (!best || t < best) { all[key] = +t.toFixed(3); store.set('ns_sec', all); }
+    let el = $('secTag'); if (!el) { el = document.createElement('div'); el.id = 'secTag'; $('hud').appendChild(el); }
+    el.innerHTML = `<b style='background:${col}'>S${k + 1}</b><span>${t.toFixed(2)}</span>${best ? `<i style='color:${col}'>${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}</i>` : `<i style='color:${col}'>NEW</i>`}`;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    if (best && d < 0) { RUN.purple = (RUN.purple || 0) + 1; addScore(800); }
+    if (game.cpIdx >= cps.length) setTimeout(() => { if (game.state === 'play') { Show.banner('FINAL SECTOR', 'PUSH TO THE LIMIT', 'var(--yel)'); vib([20, 40, 20, 40, 60]); } }, 900);
+  },
+  // ブーストの衝撃波（車の後ろに広がる輪）
+  ring(c) {
+    if (!this.ringM) { this.ringM = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 4, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); scene.add(this.ringM); }
+    const m = this.ringM; m.position.copy(c.pos).addScaledVector(c.up, 0.9).addScaledVector(c.fwd, -1.5); m.quaternion.copy(c.model.root.quaternion); m.visible = true; this.ringT = 0.45;
+  },
+  tick(dt) {
+    if (this.ringT > 0) { this.ringT -= dt; const k = 1 - this.ringT / 0.45, m = this.ringM; m.scale.setScalar(1 + k * 9); m.material.opacity = (1 - k) * 0.9; m.position.addScaledVector(player.fwd, -dt * 30); if (this.ringT <= 0) m.visible = false; }
+    // スピードの集中線（速いほど画面のふちが流れる。ブースト中は赤）
+    if (!this.vigEl) { this.vigEl = document.createElement('div'); this.vigEl.id = 'spdVig'; $('hud').appendChild(this.vigEl); }
+    const f = game.state === 'play' ? clamp((player.v - 55) / 45, 0, 1) : 0, b = boosting(player);
+    const o = (f * 0.75).toFixed(2); if (o !== this._o || b !== this._b) { this._o = o; this._b = b; this.vigEl.style.opacity = o; this.vigEl.classList.toggle('bst', b); }
+    // 順位が変わったら数字がはねる
+    if (game.state === 'play' && player.rank !== this.lastRank) { const up = this.lastRank && player.rank < this.lastRank; this.lastRank = player.rank; const e = $('hPos'); e.classList.remove('rk-up', 'rk-dn'); void e.offsetWidth; e.classList.add(up ? 'rk-up' : 'rk-dn'); }
+  },
+  slow(sec) { if (!NET.racing && !game.split) game.slowT = Math.max(game.slowT || 0, sec); },
+};
 /* ---- 演出: 画面ワイプ・スタートシグナル・チェッカーフラッグ・オープニング ---- */
 const Show = {
   wipe() { let w = $('wipe'); if (!w) { w = document.createElement('div'); w.id = 'wipe'; w.innerHTML = '<i></i><i></i><i></i><i></i><i></i>'; document.body.appendChild(w); } w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); },
@@ -4282,6 +4316,7 @@ const Show = {
     document.body.appendChild(f); setTimeout(() => f.remove(), 2200);
   },
   banner(main, sub, col = 'var(--red)') {
+    document.querySelectorAll('.rbanner').forEach(x => x.remove());   // 前のバナーと重ならないように
     const b = document.createElement('div'); b.className = 'rbanner'; b.style.setProperty('--bc', col);
     b.innerHTML = `<div class='rb-sub'>${sub}</div><div class='rb-main'>${main}</div>`; document.body.appendChild(b); setTimeout(() => b.remove(), 2300);
   },
@@ -4316,7 +4351,7 @@ const Rival = {
     const d = r.s - player.s, side = Math.abs(r.x - player.x);
     if (Math.abs(d) < RIVAL.duelDist && side < 7 && this.duelT <= 0 && !player.finished && !r.finished) { this.duelT = RIVAL.cd; Show.banner('DUEL!', r.name, 'var(--yel)'); vib([20, 20, 20]); if (Math.random() < 0.6) say([`ライバル${r.name}と並んだ！ デュエル！`, '一騎打ちだ！ 譲るな！'], 2); }
     const nowAhead = d > 0;
-    if (this.ahead && !nowAhead && d < -2.5) { this.ahead = false; addScore(RIVAL.bonus); player.nitro = Math.min(100, player.nitro + 40); Dopa.ev('pass'); SND.jackpot?.(); vib([30, 30, 30, 30, 120]); Show.banner('RIVAL DOWN!', `+${RIVAL.bonus}`, 'var(--red)'); say([`ライバル${r.name}を抜いた！`, 'ライバル撃破！ 見事！'], 3); }
+    if (this.ahead && !nowAhead && d < -2.5) { this.ahead = false; addScore(RIVAL.bonus); player.nitro = Math.min(100, player.nitro + 40); Dopa.ev('pass'); SND.jackpot?.(); vib([30, 30, 30, 30, 120]); Show.banner('RIVAL DOWN!', `+${RIVAL.bonus}`, 'var(--red)'); Fx.slow(0.35); say([`ライバル${r.name}を抜いた！`, 'ライバル撃破！ 見事！'], 3); }
     else if (!this.ahead && nowAhead && d > 2.5) { this.ahead = true; Show.banner('STRIKES BACK', r.name, 'var(--cya)'); }
   },
   finish() {
@@ -4339,7 +4374,7 @@ function startGame() {
   game.splitEndT = 0; resize();
   $('touchHints').style.display = isTouch ? '' : 'none'; $('keyHint').style.display = isTouch ? 'none' : '';
   $('btnDrift').style.display = isTouch && driftManual() && !game.split ? '' : 'none';
-  game.state = 'countdown'; game.cdT = 3.8; game.cdLast = 4; game.cdLit = -1; cam.intro = 1; resize(); Rival.start();
+  Fx.reset(); game.state = 'countdown'; game.cdT = 3.8; game.cdLast = 4; game.cdLit = -1; cam.intro = 1; resize(); Rival.start();
   SND.pickTrack(); SND.startMusic('intro', true); Meta.onStart();
   say(LINES.start, 3);
   pop(`STAGE ${stageIdx + 1}: ${STAGE.key}`, hex(STAGE.theme.rails[1]), 26);
@@ -4367,7 +4402,7 @@ function countdownTick(dt) {
 function finishRace() {
   game.state = 'finish'; game.endT = 0;
   const r = player.rank;
-  Show.flag(r === 1);
+  Show.flag(r === 1); Fx.slow(0.9);
   { const rw = Rival.finish(), rn = Rival.c?.name; if (rw !== null) setTimeout(() => Show.banner(rw ? 'RIVAL BEATEN' : 'RIVAL WINS', rw ? `${rn} ／ NEON +${RIVAL.neon}` : rn, rw ? 'var(--yel)' : 'var(--cya)'), 1500); }
   const bonus = Math.max(0, cars.length + 1 - r) * 1500;
   addScore(bonus);
@@ -7342,6 +7377,7 @@ function update(dt) {
   if (input.boostReq) { input.boostReq = false; tryBoost(); }
   if (input.tauntReq) { input.tauntReq = false; if (st === 'play') Taunt.toggle(); }
   if (st === 'play') Rival.tick(dt);
+  Fx.tick(dt);
   if (st === 'play' || st === 'result') Taunt.tick(dt);
   if (input.itemReq) { input.itemReq = false; if (st === 'play') { if (player.item && player.roulette <= 0) useItem(player); else SND.buzz(); } }
   if (game.split && p2) {
@@ -7374,7 +7410,7 @@ function update(dt) {
     addScore(player.v * dt * (boosting(player) ? 1.2 : 0.6));
     if (game.comboT > 0) { game.comboT -= dt; if (game.comboT <= 0) game.combo = 0; }
     const cp = cps[game.cpIdx];
-    if (cp && player.s >= cp.s) { game.cpIdx++; Slot.spin(); SND.cp(); flash('#66ff99', 0.3); pop(`CHECKPOINT  ${player.rank}${ordinal(player.rank)}`, '#66ff99', 30); say(LINES.cp(player.rank), 1); vib([30, 40, 30, 40, 30]); }
+    if (cp && player.s >= cp.s) { game.cpIdx++; Fx.sector(); Slot.spin(); SND.cp(); flash('#66ff99', 0.3); pop(`CHECKPOINT  ${player.rank}${ordinal(player.rank)}`, '#66ff99', 30); say(LINES.cp(player.rank), 1); vib([30, 40, 30, 40, 30]); }
     while (game.segIdx < COURSE.length - 1 && player.s > COURSE[game.segIdx].s1) {
       const prev = COURSE[game.segIdx]; game.segIdx++;
       const seg = COURSE[game.segIdx];
@@ -7418,7 +7454,8 @@ function render() { if (DEBUG && window.__camOv) window.__camOv(camera, player);
     if (w !== _cusShift) { _cusShift = w; if (w) camera.setViewOffset(innerWidth, innerHeight, w, 0, innerWidth, innerHeight); else camera.clearViewOffset(); } } if (game.split && p2 && game.state !== 'title' && game.state !== 'garage') renderSplit(); else if (quality === 0) renderer.render(scene, camera); else composer.render(); }
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(NET.racing ? NET_SYNC.maxStep : 0.05, (now - last) / 1000); last = now;   // オンライン中は重い端末でも現実の時間に追いつく
+  let dt = Math.min(NET.racing ? NET_SYNC.maxStep : 0.05, (now - last) / 1000); last = now;
+  if (game.slowT > 0) { game.slowT -= dt; dt *= 0.3; }   // 見せ場のスローモーション（ゴール・ライバル撃破）   // オンライン中は重い端末でも現実の時間に追いつく
   if (paused) return;
   update(dt); render();
   fpsT += dt; fpsN++;
@@ -7713,6 +7750,18 @@ body,button,input,select,textarea{font-family:'Saira Condensed','Zen Kaku Gothic
 /* スロット筐体もカクカクに */
 .cab,.slotroom .cab{clip-path:polygon(0 18px,18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
 #gFx.slotroom{background:radial-gradient(ellipse at 50% 30%,#1a1408 0%,#060609 70%) !important}
+/* ---- 走行中の演出 ---- */
+#secTag{position:absolute;left:50%;top:104px;transform:translateX(-50%) skewX(-10deg);display:flex;align-items:stretch;font-style:italic;font-weight:900;font-size:18px;opacity:0;pointer-events:none;background:var(--k0)}
+#secTag b{color:#000;padding:2px 10px}#secTag span{color:#fff;padding:2px 12px}#secTag i{padding:2px 12px 2px 0;font-style:italic}
+#secTag.show{animation:secIn 3s ease both}
+@keyframes secIn{0%{opacity:0;transform:translateX(-50%) skewX(-10deg) scaleX(.2)}8%{opacity:1;transform:translateX(-50%) skewX(-10deg) scaleX(1)}85%{opacity:1}100%{opacity:0}}
+#spdVig{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;z-index:-1;
+  background:repeating-conic-gradient(from 0deg at 50% 46%,rgba(255,255,255,.2) 0deg .35deg,transparent .35deg 5deg);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 46%,transparent 36%,#000 78%);mask-image:radial-gradient(ellipse at 50% 46%,transparent 36%,#000 78%)}
+#spdVig.bst{background:repeating-conic-gradient(from 0deg at 50% 46%,rgba(255,60,110,.4) 0deg .5deg,transparent .5deg 4deg)}
+#hPos.rk-up{animation:rkUp .5s cubic-bezier(.2,1.6,.4,1)}#hPos.rk-dn{animation:rkDn .4s ease}
+@keyframes rkUp{0%{transform:scale(1.9) translateY(-6px);color:var(--yel)}100%{transform:none}}
+@keyframes rkDn{0%{transform:translateY(8px);opacity:.4}100%{transform:none}}
 /* ---- スタートシグナル（F1 風） ---- */
 #countdown{align-items:flex-start !important;padding-top:14vh}
 .sig{display:flex;flex-direction:column;align-items:center;gap:10px}
