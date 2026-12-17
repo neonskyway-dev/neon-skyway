@@ -817,7 +817,7 @@ const ICONS = {
   horn: '<path d="M3 10v4h4l7 5V5L7 10z" fill="currentColor" fill-opacity=".25"/><path d="M17 9a4 4 0 0 1 0 6 M19.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   anger: '<path d="M9 3v3a3 3 0 0 1-3 3H3 M15 3v3a3 3 0 0 0 3 3h3 M9 21v-3a3 3 0 0 0-3-3H3 M15 21v-3a3 3 0 0 1 3-3h3"/>',
 };
-const I = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const I = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 document.querySelectorAll('[data-i]').forEach(e => { e.outerHTML = I(e.dataset.i, e.className || ''); });
 
 const V3 = THREE.Vector3;
@@ -7469,6 +7469,134 @@ html,body{font-family:var(--race)}
   #titleMenu .mbtn{font-size:11px !important}
   .callChip{display:none}
 }
+</style>
+<style id="gridSkin">
+/* =====================================================================
+   GRID SKIN — モータースポーツ中継のようなカクカクのデザイン（丸・すりガラス・ふわっとしたグラデをやめる）
+   色: 黒とグラファイト＋シグナルカラー（レーシングレッド / シグナルイエロー / 少しだけシアン）
+   ===================================================================== */
+:root{--k0:#060609;--k1:#0d0d12;--k2:#15151c;--k3:#1e1e28;--kl:#2c2c3a;--red:#ff1e56;--yel:#ffd60a;--cya:#00e5ff;--wht:#f4f4f8;
+  --cut:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
+  --slant:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);
+  --carbon:repeating-linear-gradient(45deg,rgba(255,255,255,.025) 0 2px,transparent 2px 6px),repeating-linear-gradient(-45deg,rgba(255,255,255,.02) 0 2px,transparent 2px 6px);
+  --acc:var(--red);--acc2:var(--cya);--glass:rgba(13,13,18,.94);--line:#2c2c3a}
+/* 丸とすりガラスを全部やめる（すりガラスは iPhone で重いので軽くもなる） */
+*,*::before,*::after{border-radius:0 !important}
+*{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+.lever::before{border-radius:50% !important}
+html,body{background:var(--k0)}
+body,button,input,select,textarea{font-family:'Saira Condensed','Zen Kaku Gothic New',system-ui,sans-serif}
+.ic{stroke-linecap:square;stroke-linejoin:miter;stroke-width:2.4}
+/* ---- パネル: 角を45°で切り落とした黒い板＋上に赤いライン ---- */
+.panel,#cusPanel,#tauntPick,#netFriends,.mcard,#meta>div,#netPanel>div,#stageSel .rounded-2xl,#garage .rounded-2xl,#result>.panel,#a2hs,#frInv,#assistAsk>div,#tutAsk>div,#tutEnd>div{
+  background:var(--k1) !important;background-image:var(--carbon) !important;border:0 !important;box-shadow:none !important;clip-path:var(--cut)}
+.panel::before{content:'';position:absolute;left:0;top:0;right:14px;height:3px !important;width:auto !important;background:var(--red) !important}
+#meta>div,#netPanel>div,#result>.panel,#cusPanel,#tauntPick{border-top:3px solid var(--red) !important}
+.mhd{font-style:italic;font-weight:900 !important;letter-spacing:.12em;text-transform:uppercase;color:var(--wht) !important;opacity:1 !important;display:flex;align-items:center;gap:8px}
+.mhd::before{content:'';width:4px;height:1em;background:var(--red);transform:skewX(-18deg);flex:none}
+/* ---- ボタン: 斜めの平行四辺形 ---- */
+.mbtn,.tog,.cchip,.fr-b,.callChip,#sBack,#gBack,#netBack,#netLeave,#btnTitle,#btnRank,#cusClose,.cus-x,#mClose,#rkClose,#gCus,#frInv button,#a2hs button{
+  clip-path:var(--slant);background:var(--k3) !important;border:0 !important;box-shadow:inset 0 -3px 0 rgba(0,0,0,.45) !important;color:var(--wht) !important;
+  font-style:italic;font-weight:800 !important;letter-spacing:.06em !important;text-transform:uppercase;padding-left:1.2em !important;padding-right:1.2em !important}
+.mbtn:hover,.tog:hover,.cchip:hover,.fr-b:hover{background:#2a2a36 !important}
+.mbtn:active,.tog:active,.cchip:active{transform:translateY(1px)}
+.tog.on,.cchip.on,.fr-b.go{background:var(--wht) !important;color:var(--k0) !important}
+.tog.on .ic,.cchip.on .ic{color:var(--k0)}
+.cchip.lock{opacity:.45;background:var(--k2) !important}
+.start-btn,#gGo,#sNext,#netCreate,#netStart{clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%) !important;background:var(--red) !important;background-image:none !important;
+  color:#fff !important;box-shadow:inset 0 -4px 0 rgba(0,0,0,.3) !important;font-style:italic !important;font-weight:900 !important;letter-spacing:.14em !important;text-shadow:none !important;animation:none !important}
+.start-btn::after{content:' ▶▶';letter-spacing:-.1em;color:var(--yel)}
+#gGo::after,#sNext::after{content:none}
+.start-btn:active{filter:brightness(1.15)}
+/* セグメント（難易度・タブなど） */
+.seg{background:var(--k2) !important;border:0 !important;gap:2px;padding:2px;clip-path:var(--slant)}
+.seg button{background:transparent !important;color:rgba(255,255,255,.6) !important;font-style:italic;font-weight:800 !important;text-transform:uppercase}
+.seg button.on{background:var(--yel) !important;color:var(--k0) !important;clip-path:var(--slant)}
+#segLv button[data-l="7"]{color:var(--red) !important}
+#segLv button[data-l="7"].on{background:var(--red) !important;color:#fff !important}
+/* ---- タイトル ---- */
+#title>.absolute.inset-0{background:linear-gradient(90deg,rgba(6,6,9,.92) 0%,rgba(6,6,9,.55) 42%,rgba(6,6,9,0) 70%) !important}
+#titleKicker{font-style:italic;font-weight:800 !important;letter-spacing:.5em !important;color:var(--yel) !important;opacity:1 !important}
+.neon3d{background:none !important;-webkit-background-clip:border-box !important;background-clip:border-box !important;color:#fff !important;filter:none !important;
+  font-weight:900 !important;font-style:italic;letter-spacing:-.02em !important;text-transform:uppercase;text-shadow:4px 4px 0 var(--k0) !important}
+.neon3d .b{background:var(--red) !important;-webkit-background-clip:border-box !important;background-clip:border-box !important;color:#fff !important;padding:0 .12em 0 .08em;display:inline-block;transform:skewX(-10deg);text-shadow:none !important;margin-left:.12em}
+.title-bar{height:8px !important;background:repeating-linear-gradient(90deg,var(--wht) 0 8px,var(--k0) 8px 16px) !important;opacity:.9;box-shadow:none !important}
+#titleMenu{counter-reset:tm}
+#titleMenu .mbtn,#titleMenu .start-btn{counter-increment:tm}
+#titleMenu .mbtn::before,#titleMenu .start-btn::before{content:counter(tm,decimal-leading-zero);font-style:italic;font-weight:900;color:var(--yel);margin-right:.7em;opacity:.95;display:inline !important;position:static !important;background:none !important;width:auto !important;height:auto !important}
+#titleMenu .start-btn::before{color:#fff}
+#titleMenu .mbtn .ic{display:none}
+#titleMenu .mbtn{background:rgba(21,21,28,.92) !important;border-left:0 !important;box-shadow:inset 4px 0 0 var(--kl) !important}
+#titleMenu .mbtn:hover{box-shadow:inset 6px 0 0 var(--red) !important}
+#bestTxt{color:var(--yel) !important;text-shadow:none !important}
+#profChip{background:var(--k1) !important;border:0 !important;clip-path:var(--slant);box-shadow:inset 0 -3px 0 var(--red) !important;padding-left:16px !important;padding-right:16px !important}
+.xpbar{background:var(--k3) !important;height:6px !important}
+.xpbar>i{background:var(--yel) !important;box-shadow:none !important}
+.metab{background:var(--k1) !important;border:0 !important;box-shadow:inset 3px 0 0 var(--red) !important;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%) !important;min-width:48px;min-height:46px}
+.metab:active{background:var(--k3) !important}
+.metab i:not(.ic){background:var(--red) !important;box-shadow:none !important;top:-2px !important;right:-2px !important}
+/* ---- ステージ選択・車選び ---- */
+#sName,#gName{text-transform:uppercase;text-shadow:3px 3px 0 var(--k0) !important}
+#sCards button{background:var(--k1) !important;background-image:var(--carbon) !important;border:0 !important;box-shadow:inset 0 3px 0 var(--kl) !important;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%) !important}
+#sCards button.on,#sCards button[class*="ring"]{box-shadow:inset 0 4px 0 var(--red),0 0 0 2px var(--red) !important}
+.carchip{background:var(--k1) !important;border:0 !important;clip-path:var(--slant);box-shadow:inset 0 -3px 0 var(--kl) !important;padding-left:1.2em !important;padding-right:1.2em !important}
+.carchip.on{background:var(--wht) !important;color:var(--k0) !important;box-shadow:inset 0 -3px 0 var(--red) !important}
+.carchip.on small{color:rgba(0,0,0,.6) !important}
+#gStats .stat i,#gStats i{border-radius:0 !important}
+#gPrev,#gNext{background:var(--k1) !important;border:0 !important;clip-path:polygon(25% 0,100% 0,75% 100%,0 100%)}
+#cusPanel .cus-tabs button{clip-path:var(--slant);font-style:italic;text-transform:uppercase}
+#cusPanel .cus-tabs button.on{background:var(--yel) !important;color:var(--k0) !important}
+#cusPanel .cdot{clip-path:polygon(20% 0,100% 0,80% 100%,0 100%);border:0 !important;background:var(--k3) !important}
+#cusPanel .cdot.on{background:var(--wht) !important;box-shadow:none !important}
+/* ---- レース中の HUD（中継のテロップ風） ---- */
+#hPos{color:#fff !important;text-shadow:4px 4px 0 var(--red) !important}
+#hPosSuf{color:var(--yel) !important;text-shadow:none !important}
+#hud>div:first-child{background:linear-gradient(90deg,rgba(6,6,9,.85),rgba(6,6,9,0));padding:4px 28px 6px 10px;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%)}
+#hTime{background:var(--k0);padding:2px 18px 0;clip-path:var(--slant);color:#fff !important;text-shadow:none !important}
+#hTime+#prog,#prog{height:8px !important;background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 10px,transparent 10px 12px) !important;border:0 !important;clip-path:var(--slant)}
+#progFill{background:var(--red) !important;background-image:repeating-linear-gradient(90deg,var(--red) 0 10px,transparent 10px 12px) !important}
+#progCar{background:var(--yel) !important;box-shadow:none !important;transform:rotate(45deg)}
+#minimap{background:rgba(6,6,9,.75) !important;border:0 !important;box-shadow:inset 0 0 0 2px var(--kl),inset 0 3px 0 var(--red) !important;clip-path:var(--cut)}
+#btnPause,#btnMute{background:var(--k1) !important;border:0 !important;clip-path:var(--slant);box-shadow:inset 0 -3px 0 var(--kl) !important}
+#btnBoost{width:84px !important;height:84px !important;padding:6px !important;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:conic-gradient(var(--red) calc(var(--n)*1%),var(--k3) calc(var(--n)*1%)) !important}
+#btnBoost>span{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--k0) !important;font-style:italic;font-weight:900 !important}
+#btnBoost.ready{filter:drop-shadow(0 0 8px var(--red)) !important}
+#btnItem{clip-path:var(--cut);background:var(--k3) !important;animation:none !important}
+#btnItem:not(.empty){background:var(--yel) !important}
+#btnItem>span.in{background:var(--k0) !important;clip-path:var(--cut)}
+#btnTaunt{clip-path:var(--slant);background:var(--k1) !important;border:0 !important;box-shadow:inset 0 -3px 0 #ff8ad8 !important}
+#caption>div{background:var(--k0) !important;clip-path:var(--slant);border:0 !important;border-left:0 !important;box-shadow:inset 4px 0 0 var(--red) !important}
+#caption>div>span:first-child{background:var(--red);color:#fff !important;padding:0 6px;font-style:italic}
+.dopa-rank{text-shadow:3px 3px 0 var(--k0) !important}
+.dopa-bar,#heatG{background:var(--k3) !important;border:0 !important}
+#driftG .bar{background:var(--k3) !important;border:0 !important;clip-path:var(--slant)}
+.toast{background:var(--k0) !important;border:0 !important;clip-path:var(--slant);box-shadow:inset 4px 0 0 var(--yel) !important;font-style:italic;font-weight:800;padding-left:18px !important;padding-right:18px !important}
+#pops>*{font-style:italic !important;text-shadow:3px 3px 0 var(--k0) !important}
+#stampIn .st-txt{clip-path:var(--slant);border:0 !important;background:var(--k0) !important;box-shadow:inset 0 -4px 0 var(--sc) !important;transform:rotate(-3deg)}
+/* ---- 結果 ---- */
+#result>.panel{clip-path:none !important}   /* 中の REPLAY・TITLE（固定表示）が切り取られて押せなくならないように */
+#rPos{color:#fff !important;text-shadow:6px 6px 0 var(--red) !important;font-style:italic}
+#rPosSuf,#rTitle{color:var(--yel) !important;text-shadow:none !important;font-style:italic}
+#rScore{color:#fff !important;text-shadow:none !important;font-style:italic}
+#result .rounded-lg,#result .rounded-xl{background:var(--k2) !important;clip-path:var(--slant)}
+#rBtns{background:var(--k0) !important;border:0 !important;clip-path:var(--slant)}
+/* ---- メニュー（ミッション・スロット・カスタムなど） ---- */
+#meta{background:rgba(3,3,6,.86) !important}
+#mTabs{clip-path:none;background:transparent !important;gap:4px}
+#mTabs button{clip-path:var(--slant);background:var(--k2) !important;padding:.5em 1.2em !important}
+#mTabs button.on{background:var(--red) !important;color:#fff !important}
+.gcard{clip-path:var(--cut);border-radius:0 !important}
+/* スロット筐体もカクカクに */
+.cab,.slotroom .cab{clip-path:polygon(0 18px,18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
+#gFx.slotroom{background:radial-gradient(ellipse at 50% 30%,#1a1408 0%,#060609 70%) !important}
+/* ---- 画面の切り替え（斜めのワイプ） ---- */
+#wipe{position:fixed;inset:0;z-index:90;pointer-events:none;display:flex}
+#wipe i{flex:1;background:var(--k0);transform:skewX(-14deg) scaleX(1.3);transform-origin:left;opacity:0}
+#wipe i:nth-child(2){background:var(--red)}
+#wipe i:nth-child(4){background:var(--yel)}
+#wipe.go i{animation:wipeI .52s cubic-bezier(.7,0,.3,1) both}
+#wipe.go i:nth-child(2){animation-delay:.03s}#wipe.go i:nth-child(3){animation-delay:.06s}#wipe.go i:nth-child(4){animation-delay:.09s}#wipe.go i:nth-child(5){animation-delay:.12s}
+@keyframes wipeI{0%{opacity:1;transform:skewX(-14deg) scaleX(1.3) translateX(-120%)}45%,55%{opacity:1;transform:skewX(-14deg) scaleX(1.3) translateX(0)}100%{opacity:1;transform:skewX(-14deg) scaleX(1.3) translateX(120%)}}
 </style>
 <script>
 // ホーム画面に追加すると、ブラウザのバーなしの全画面で遊べる。まだ追加していないスマホで1回だけ案内する
