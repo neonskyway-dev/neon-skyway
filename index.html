@@ -7370,7 +7370,8 @@ function frame(now) {
   if (paused) return;
   update(dt); render();
   fpsT += dt; fpsN++;
-  if (fpsT > 1.2) { const fps = fpsN / fpsT;   // 重いときは約2.4秒で画質を下げる（前は4秒） fpsT = 0; fpsN = 0; if (Q_MODE === 'auto' && fps < 42 && quality > 0) { if (++lowStreak >= 2) { quality--; applyQuality(); lowStreak = 0; } } else lowStreak = 0; }
+  // 重いときは約2.4秒で画質を下げる（前は4秒）
+  if (fpsT > 1.2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (Q_MODE === 'auto' && fps < 42 && quality > 0) { if (++lowStreak >= 2) { quality--; applyQuality(); lowStreak = 0; } } else lowStreak = 0; }
 }
 function resize() {
   _cusShift = -1;
