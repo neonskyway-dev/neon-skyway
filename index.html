@@ -1877,7 +1877,7 @@ function buildStage(idx) {
    6. マシン (ジオメトリを結合して軽量化)
    ===================================================================== */
 const sharedMats = {
-  glass: new THREE.MeshStandardMaterial({ color: 0x061226, metalness: 1, roughness: 0.05, emissive: 0x0a3a70, emissiveIntensity: 0.35, transparent: true, opacity: 0.32, depthWrite: false }),   // 中のドライバーが見える色つきガラス
+  glass: new THREE.MeshStandardMaterial({ color: 0x061226, metalness: 1, roughness: 0.05, emissive: 0x0a3a70, emissiveIntensity: 0.5, transparent: true, opacity: 0.6, depthWrite: false, flatShading: true }),   // 中のドライバーが見える色つきガラス
   tire: new THREE.MeshStandardMaterial({ color: 0x08080c, roughness: 0.7 }),
   neon: new THREE.MeshBasicMaterial({ vertexColors: true }),
   fur: new THREE.MeshStandardMaterial({ color: 0xf2f5fa, roughness: 0.9, metalness: 0, emissive: 0x3a4658, emissiveIntensity: 0.7 }),   // 白クマの毛
@@ -1976,19 +1976,65 @@ const CAR_TYPES = {
 const TYPE_KEYS = Object.keys(CAR_TYPES);
 const CPU_TYPES = TYPE_KEYS.filter(k => !CAR_TYPES[k].joke);   // ネタ枠は CPU に使わない
 const geoCache = {};
+// 車体を立体的に作る: 横から見た形（点の列）を前後に細かく切り、切り口ごとに幅を変えてつなぐ（ロフト）。
+// 鼻先と後ろを絞り、肩を面取りし、タイヤの位置でフェンダーをふくらませる。面ごとに光るカクカクの仕上げ
+function profBot(pts, x) {
+  let bot = 9;
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if (a[0] !== b[0] && (a[0] - x) * (b[0] - x) <= 0) bot = Math.min(bot, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); }
+  return bot;
+}
+function loftBody(pts, width, o = {}) {
+  const xs0 = pts.map(p => p[0]), x0 = Math.min(...xs0), x1 = Math.max(...xs0), L = x1 - x0;
+  const st = new Set(xs0.map(x => +x.toFixed(3))); for (let x = x0; x <= x1; x += 0.22) st.add(+x.toFixed(3));
+  const xs = [...st].sort((a, b) => a - b), sm = t => t * t * (3 - 2 * t), e = 0.004;
+  const ring = x => {
+    const xc = clamp(x, x0 + e, x1 - e), t = (xc - x0) / L;
+    let f = 1 - (o.nose ?? 0.26) * sm(clamp((t - 0.68) / 0.32, 0, 1)) - (o.tail ?? 0.1) * sm(clamp((0.16 - t) / 0.16, 0, 1));
+    for (const wx of o.flare || []) f += 0.07 * Math.exp(-(((xc - wx) / 0.55) ** 2));
+    const w = width / 2 * f, yT = profTop(pts, xc), yB = Math.min(profBot(pts, xc), yT), h = yT - yB, ch = Math.min(o.chamfer ?? 0.14, h * 0.45), ti = o.topIn ?? 0.86, z = -x;
+    return [[-w * 0.9, yB, z], [-w, yB + Math.min(0.12, h * 0.4), z], [-w, yT - ch, z], [-w * ti, yT, z], [w * ti, yT, z], [w, yT - ch, z], [w, yB + Math.min(0.12, h * 0.4), z], [w * 0.9, yB, z]];
+  };
+  const R = xs.map(ring), P = [], tri = (a, b, c) => P.push(...a, ...b, ...c), n = 8;
+  for (let i = 0; i < R.length - 1; i++) for (let k = 0; k < n; k++) { const a = R[i][k], b = R[i][(k + 1) % n], c = R[i + 1][(k + 1) % n], d = R[i + 1][k]; tri(a, b, c); tri(a, c, d); }
+  for (const [rg, flip] of [[R[0], false], [R[R.length - 1], true]]) for (let k = 1; k < n - 1; k++) flip ? tri(rg[0], rg[k], rg[k + 1]) : tri(rg[0], rg[k + 1], rg[k]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2));
+  return g;
+}
+function carGeo(T) {
+  if (T.bike || T.joke) return { body: prepGeo(extrudeProfile(cabinCut(T), T.w)), glass: prepGeo(extrudeProfile(T.glass, T.gw)) };
+  return { body: loftBody(cabinCut(T), T.w, { flare: [-T.wh.zf, -T.wh.zr] }), glass: loftBody(T.glass, T.gw * 0.96, { nose: 0.12, tail: 0.12, topIn: 0.68, chamfer: 0.3 }) };
+}
 function buildCarModel(typeKey, paintHex, neonHex, detailed, label) {
   const T = CAR_TYPES[typeKey];
-  const gc = geoCache[typeKey] || (geoCache[typeKey] = { body: prepGeo(extrudeProfile(cabinCut(T), T.w)), glass: prepGeo(extrudeProfile(T.glass, T.gw)) });
+  const gc = geoCache[typeKey] || (geoCache[typeKey] = carGeo(T));
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const paint = new THREE.MeshPhysicalMaterial({ color: paintHex, metalness: 0.6, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });   // クリアコートの塗装
-  const ex = T.extras();
+  const paint = new THREE.MeshPhysicalMaterial({ color: paintHex, metalness: 0.45, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.3, emissive: paintHex, emissiveIntensity: 0.16, flatShading: true });   // クリアコートの塗装（面ごとに光る）
+  const ex = T.extras(), lofted = !T.bike && !T.joke;
+  if (lofted) {   // 立体の車体に合わせたディテール
+    const B = cabinCut(T), gx = T.glass.map(q => q[0]), gy = T.glass.map(q => q[1]), gTop = Math.max(...gy), topPts = T.glass.filter(q => q[1] > gTop - 0.09).map(q => q[0]);
+    const xf = Math.max(...B.map(q => q[0])), xr = Math.min(...B.map(q => q[0])), W = T.w;
+    if (topPts.length >= 2) { const a = Math.min(...topPts), b2 = Math.max(...topPts); ex.push(['p', box(T.gw * 0.66, 0.06, (b2 - a) + 0.16, 0, gTop + 0.02, -(a + b2) / 2)]); }   // ルーフ
+    for (const k of [-1, 1]) {
+      const hx = xf - 0.42, hy = profTop(B, hx);
+      ex.push(['w', box(W * 0.2, 0.07, 0.3, k * W * 0.27, hy + 0.01, -hx).rotateY(k * 0.0)]);                 // ヘッドライト（ボンネットの角）
+      ex.push([N, box(W * 0.2, 0.03, 0.05, k * W * 0.27, hy + 0.05, -hx + 0.18)]);                              // ライトの下の光るライン
+      ex.push(['d', box(0.1, 0.2, Math.abs(xf - xr) * 0.5, k * (W / 2 - 0.02), 0.3, -(xf + xr) / 2)]);          // サイドスカート
+      ex.push(['d', box(0.16, 0.1, 0.2, k * (W * 0.47), profTop(T.glass, Math.max(...gx) - 0.35) + 0.0, -(Math.max(...gx) - 0.2))]);   // ドアミラー
+    }
+    ex.push(['d', box(W * 0.62, 0.1, 0.5, 0, 0.24, -(xf - 0.2))]);                                              // フロントスプリッター
+    ex.push(['d', box(W * 0.8, 0.22, 0.3, 0, 0.32, -(xr + 0.1))]);                                              // リアディフューザー
+    for (const fx of [-0.3, -0.1, 0.1, 0.3]) ex.push(['d', box(0.03, 0.2, 0.34, W * fx, 0.3, -(xr + 0.06))]);    // ディフューザーのフィン
+    ex.push(['w', box(W * 0.1, 0.02, Math.abs(xf - Math.max(...gx)) * 0.8, 0, profTop(B, (xf + Math.max(...gx)) / 2) + 0.02, -(xf + Math.max(...gx)) / 2).rotateX(0)]);   // ボンネットのレーシングストライプ
+  }
   body.add(new THREE.Mesh(mergeGeometries([gc.body, ...ex.filter(e => e[0] === 'p').map(e => prepGeo(e[1]))]), paint));
   body.add(new THREE.Mesh(gc.glass, sharedMats.glass));
   const fur = ex.filter(e => e[0] === 'f'); if (fur.length) body.add(new THREE.Mesh(mergeGeometries(fur.map(e => prepGeo(e[1]))), sharedMats.fur));
   const dark = ex.filter(e => e[0] === 'd').map(e => prepGeo(e[1]));
   const hw = T.w / 2;
-  const neonParts = [prepGeo(box(0.05, 0.07, Math.abs(T.zf - T.zr) * 0.82, -hw - 0.08, T.ny, (T.zf + T.zr) / 2), neonHex), prepGeo(box(0.05, 0.07, Math.abs(T.zf - T.zr) * 0.82, hw + 0.08, T.ny, (T.zf + T.zr) / 2), neonHex),
-    prepGeo(box(Math.min(1.7, T.w * 0.85), 0.07, 0.05, 0, T.ny + 0.02, T.zf), 0xe8ffff), prepGeo(box(Math.min(1.9, T.w * 0.95), 0.12, 0.06, 0, T.ty, T.zr), 0xff1a5a),
+  const sl = lofted ? 0.46 : 0.82, sz = lofted ? (T.zf + T.zr) / 2 + Math.abs(T.zf - T.zr) * 0.08 : (T.zf + T.zr) / 2;   // 横の光るライン（立体の車体では絞った鼻先にかからない長さ）
+  const neonParts = [prepGeo(box(0.05, 0.07, Math.abs(T.zf - T.zr) * sl, -hw - 0.06, T.ny, sz), neonHex), prepGeo(box(0.05, 0.07, Math.abs(T.zf - T.zr) * sl, hw + 0.06, T.ny, sz), neonHex),
+    prepGeo(box(Math.min(1.7, T.w * (lofted ? 0.5 : 0.85)), 0.07, 0.05, 0, T.ny + 0.02, T.zf), 0xe8ffff), prepGeo(box(Math.min(1.9, T.w * (lofted ? 0.84 : 0.95)), 0.12, 0.06, 0, T.ty, T.zr), 0xff1a5a),
     ...ex.filter(e => e[0] === N).map(e => prepGeo(e[1], neonHex)), ...ex.filter(e => e[0] === 'w').map(e => prepGeo(e[1], 0xf4ffff))];
   const wheels = [], W = T.wh;
   const tireGeo = new THREE.CylinderGeometry(W.r, W.r, W.w, 16).rotateZ(Math.PI / 2);
@@ -2057,7 +2103,7 @@ const DL = c => ({ b: 'lit', c }), DG = c => ({ b: 'glow', c });
 const drvMats = {
   skin: DL(0xf1c7a5), dark: DL(0x141418), white: DL(0xf4f4f8), gold: DL(0xffc83a), green: DL(0x7dff7a), red: DL(0xe0222e), black: DL(0x0c0c10), fur: DL(0xf2f5fa), ghost: DG(0x9ffcff),
 };
-const drvLitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.15, emissive: 0x1a1a22 });
+const drvLitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.2, emissive: 0x1a1a22, flatShading: true });
 // 座る位置（車体のガラスから計算）。右ハンドル、1人乗りは真ん中
 function seatOf(k) {
   const T = CAR_TYPES[k];
@@ -2115,7 +2161,11 @@ function buildDriver(k, cos, col) {
     put(drvMats.dark, new THREE.BoxGeometry(0.04, 0.24, 0.04).translate(H.x - 0.15, wy, wz)); put(drvMats.dark, new THREE.BoxGeometry(0.04, 0.24, 0.04).translate(H.x + 0.15, wy, wz));
   }
   // 頭とコスチューム（前は -z。単位は頭の一辺）
-  const helmet = (m = shell) => { bx(m, 1.08, 1.04, 1.1); bx(visorMat, 0.86, 0.3, 0.06, 0, 0.04, -0.56); };
+  // ヘルメット: 面取りした多面体（ローポリ）＋くさび形に光るバイザー＋後ろのフィン
+  const helmet = (m = shell) => {
+    const g = new THREE.IcosahedronGeometry(0.66 * Hs, 1).scale(1, 0.96, 1.1).translate(H.x, H.y, H.z); put(m, g);
+    bx(visorMat, 0.92, 0.3, 0.5, 0, 0.06, -0.42); bx(drvMats.dark, 0.6, 0.16, 0.3, 0, -0.4, -0.42); bx(m, 0.1, 0.3, 0.6, 0, 0.56, 0.3, -0.5);
+  };
   const face = (m = drvMats.skin) => bx(m, 1, 1, 1);
   const eyes = (m = drvMats.black, y = 0.08, w = 0.14) => { for (const sx of [-1, 1]) bx(m, w, w, 0.04, sx * 0.22, y, -0.51); };
   switch (cos) {
