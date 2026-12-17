@@ -2074,69 +2074,75 @@ function profTop(pts, x) {
   for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if (a[0] !== b[0] && (a[0] - x) * (b[0] - x) <= 0) top = Math.max(top, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); }
   return top;
 }
+// ドライバー（箱人間）: 体も頭もコスチュームも「箱」だけで作る、カクカクでかっこいいレーサー。
+// 色は頂点の色＋共有の材質2つ（ふつう・光る）にまとめて描く（1人あたり描画2回・ポリゴンも少ない）
 function buildDriver(k, cos, col) {
-  const S = seatOf(k), H = S.H, R = S.R, G = new THREE.Group(), bin = new Map();
-  // つやのあるレーシングスーツとヘルメット（なめらかな形で作る）
-  const suit = DL(col), shell = DL(new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.12).getHex()), glow = DG(col);
-  const visorMat = DG(new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.55).getHex());   // スーツより明るく光るバイザー
+  const S = seatOf(k), H = S.H, G = new THREE.Group(), bin = new Map();
+  const C = R2 => new THREE.Color(col).lerp(new THREE.Color(0xffffff), R2).getHex();
+  const suit = DL(col), shell = DL(C(0.1)), glow = DG(col), visorMat = DG(C(0.6)), stripe = DL(0xf4f4f8);
   const put = (m, geo) => { (bin.get(m.b) || bin.set(m.b, []).get(m.b)).push(prepGeo(geo, m.c)); };
-  const at = (geo, dx, dy, dz) => geo.translate(H.x + dx, H.y + dy, H.z + dz);
-  const ball = (r, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 16, 11).scale(sx, sy, sz);
+  const Hs = S.R * 2.05;   // 頭（立方体）の一辺
+  // 箱をひとつ置く（頭の中心からの位置・回転つき）
+  const bx = (m, w, h, d, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const g = new THREE.BoxGeometry(w * Hs, h * Hs, d * Hs); if (rx || ry || rz) g.rotateX(rx).rotateY(ry).rotateZ(rz); g.translate(H.x + x * Hs, H.y + y * Hs, H.z + z * Hs); put(m, g); };
+  const pyr = (m, r, h, x, y, z, rz = 0, rx = 0) => { const g = new THREE.ConeGeometry(r * Hs, h * Hs, 4).rotateY(Math.PI / 4); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); g.translate(H.x + x * Hs, H.y + y * Hs, H.z + z * Hs); put(m, g); };
   const UP = new V3(0, 1, 0);
-  // 2点を結ぶ丸い棒（腕・脚・胴）
-  const limb = (mat, a, b2, r) => { const d = new V3().subVectors(b2, a), L = d.length(); const g = new THREE.CapsuleGeometry(r, Math.max(0.01, L), 3, 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())); g.translate((a.x + b2.x) / 2, (a.y + b2.y) / 2, (a.z + b2.z) / 2); put(mat, g); };
+  // 2点を結ぶ角材（腕・脚・胴）
+  const beam = (m, a, b2, t) => { const d = new V3().subVectors(b2, a), L = d.length(); const g = new THREE.BoxGeometry(t, L + t * 0.6, t); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())); g.translate((a.x + b2.x) / 2, (a.y + b2.y) / 2, (a.z + b2.z) / 2); put(m, g); };
   // 体
   if (S.pose === 'bike') {
     const hipP = new V3(0, 1.3, 0.38), neck = new V3(0, 1.7, -0.2);
-    limb(suit, hipP, neck, 0.19);                                                    // 胴（前傾）
-    put(suit, ball(0.24, 1.25, 0.9, 1).translate(0, 1.66, -0.12));                  // 肩
-    limb(glow, new V3(0, 1.38, 0.32), new V3(0, 1.72, -0.18), 0.03);               // 背中の光るライン
+    beam(suit, hipP, neck, 0.36);                                                   // 胴（前傾）
+    beam(stripe, new V3(0, 1.36, 0.55), new V3(0, 1.74, -0.02), 0.06);             // 背中の白いライン
     for (const sx of [-1, 1]) {
-      const sh2 = new V3(0.25 * sx, 1.66, -0.12), hand = new V3(0.3 * sx, 1.36, -0.82);
-      limb(suit, sh2, hand, 0.07); put(drvMats.dark, ball(0.075).translate(hand.x, hand.y, hand.z));   // 腕・グローブ
+      const sh2 = new V3(0.24 * sx, 1.66, -0.12), hand = new V3(0.3 * sx, 1.36, -0.82);
+      beam(suit, sh2, hand, 0.12); put(drvMats.dark, new THREE.BoxGeometry(0.14, 0.14, 0.14).translate(hand.x, hand.y, hand.z));   // 腕・グローブ
       const knee = new V3(0.27 * sx, 1.18, -0.2), foot = new V3(0.24 * sx, 0.72, 0.18);
-      limb(suit, new V3(0.15 * sx, 1.3, 0.36), knee, 0.09); limb(drvMats.dark, knee, foot, 0.075);     // ももとすね（ブーツ）
+      beam(suit, new V3(0.15 * sx, 1.3, 0.36), knee, 0.16); beam(drvMats.dark, knee, foot, 0.14);   // もも・すね（ブーツ）
     }
   } else {
-    const sh = H.y - R * 1.25, th = Math.max(0.22, sh - S.hip), cz = H.z + 0.06;
-    limb(suit, new V3(H.x, S.hip + 0.1, cz + 0.03), new V3(H.x, sh, cz), 0.15);    // 胴
-    put(suit, ball(0.2, 1.3, 0.75, 0.95).translate(H.x, sh, cz));                   // 肩
-    limb(drvMats.dark, new V3(H.x, sh, cz), new V3(H.x, H.y - R * 0.6, H.z), 0.06); // 首
+    const sh = H.y - Hs * 0.62, th = Math.max(0.24, sh - S.hip), cz = H.z + 0.06;
+    put(suit, new THREE.BoxGeometry(0.46, th, 0.3).translate(H.x, S.hip + th / 2, cz));            // 胴
+    put(suit, new THREE.BoxGeometry(0.56, 0.12, 0.32).translate(H.x, sh - 0.04, cz));               // 肩
+    put(stripe, new THREE.BoxGeometry(0.07, th * 0.9, 0.31).translate(H.x + 0.11, S.hip + th / 2, cz));   // 胸の白いライン
+    put(glow, new THREE.BoxGeometry(0.1, 0.06, 0.02).translate(H.x - 0.12, sh - 0.1, cz - 0.16));   // 胸のワッペン（光る）
+    put(drvMats.dark, new THREE.BoxGeometry(0.16, 0.08, 0.16).translate(H.x, H.y - Hs * 0.56, H.z)); // 首
     for (const sx of [-1, 1]) {
-      const s0 = new V3(H.x + sx * 0.2, sh - 0.02, cz), el = new V3(H.x + sx * 0.23, sh - 0.2, cz - 0.16), hand = new V3(H.x + sx * 0.13, sh - 0.12, H.z - 0.34);
-      limb(suit, s0, el, 0.055); limb(suit, el, hand, 0.05); put(drvMats.dark, ball(0.055).translate(hand.x, hand.y, hand.z));
+      const s0 = new V3(H.x + sx * 0.25, sh - 0.06, cz), el = new V3(H.x + sx * 0.27, sh - 0.24, cz - 0.16), hand = new V3(H.x + sx * 0.14, sh - 0.12, H.z - 0.34);
+      beam(suit, s0, el, 0.11); beam(suit, el, hand, 0.1); put(drvMats.dark, new THREE.BoxGeometry(0.11, 0.11, 0.11).translate(hand.x, hand.y, hand.z));
     }
-    limb(glow, new V3(H.x + 0.09, S.hip + 0.12, cz - 0.13), new V3(H.x + 0.09, sh - 0.04, cz - 0.16), 0.014);   // 胸の光るライン
-    put(drvMats.dark, new THREE.TorusGeometry(0.14, 0.022, 5, 16).translate(H.x, sh - 0.1, H.z - 0.38));   // ハンドル
+    const wz = H.z - 0.38, wy = sh - 0.1;   // 四角いハンドル
+    put(drvMats.dark, new THREE.BoxGeometry(0.32, 0.04, 0.04).translate(H.x, wy + 0.12, wz)); put(drvMats.dark, new THREE.BoxGeometry(0.32, 0.04, 0.04).translate(H.x, wy - 0.12, wz));
+    put(drvMats.dark, new THREE.BoxGeometry(0.04, 0.24, 0.04).translate(H.x - 0.15, wy, wz)); put(drvMats.dark, new THREE.BoxGeometry(0.04, 0.24, 0.04).translate(H.x + 0.15, wy, wz));
   }
-  // 頭とコスチューム（前は -z）
-  // バイザー: ヘルメットに沿って曲がった光るガラス
-  const visor = (rr = R * 1.17) => put(visorMat, at(new THREE.SphereGeometry(rr, 16, 5, Math.PI * 1.5 - 1.05, 2.1, Math.PI / 2 - 0.4, 0.66).scale(1, 1, 1.08), 0, 0.01, 0));
+  // 頭とコスチューム（前は -z。単位は頭の一辺）
+  const helmet = (m = shell) => { bx(m, 1.08, 1.04, 1.1); bx(visorMat, 0.86, 0.3, 0.06, 0, 0.04, -0.56); };
+  const face = (m = drvMats.skin) => bx(m, 1, 1, 1);
+  const eyes = (m = drvMats.black, y = 0.08, w = 0.14) => { for (const sx of [-1, 1]) bx(m, w, w, 0.04, sx * 0.22, y, -0.51); };
   switch (cos) {
-    case 'CAP': put(drvMats.skin, at(ball(R), 0, 0, 0)); put(suit, at(new THREE.SphereGeometry(R * 1.06, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.03, 0)); put(suit, at(ball(R * 0.9, 1.05, 0.1, 0.8), 0, 0.05, -R * 0.95)); limb(visorMat, new V3(H.x - R * 0.75, H.y - 0.01, H.z - R * 0.93), new V3(H.x + R * 0.75, H.y - 0.01, H.z - R * 0.93), R * 0.15); break;
-    case 'NINJA': put(drvMats.dark, at(ball(R * 1.05), 0, 0, 0)); put(drvMats.skin, at(box(R * 1.3, R * 0.26, 0.04, 0, 0, 0), 0, 0.02, -R * 1.0)); put(glow, at(new THREE.TorusGeometry(R * 1.07, 0.025, 6, 18).rotateX(Math.PI / 2), 0, R * 0.38, 0)); for (const sx of [-1, 1]) put(glow, at(box(0.05, 0.26, 0.03, 0, 0, 0).rotateZ(sx * 0.3), sx * 0.06, R * 0.1, R * 1.12)); break;
-    case 'ASTRO': put(drvMats.white, at(ball(R * 1.38), 0, 0, 0)); put(drvMats.gold, at(ball(R * 0.95, 1.15, 0.8, 0.5), 0, 0, -R * 0.95)); put(drvMats.white, at(new THREE.CylinderGeometry(0.012, 0.012, R * 1.2, 5), R * 0.8, R * 1.4, 0)); put(glow, at(ball(0.035), R * 0.8, R * 2.0, 0)); break;
-    case 'CAT': put(shell, at(ball(R * 1.12, 1, 1.02, 1.06), 0, 0, 0)); for (const sx of [-1, 1]) put(suit, at(new THREE.ConeGeometry(R * 0.42, R * 0.75, 4).rotateZ(-sx * 0.25), sx * R * 0.62, R * 1.1, 0)); visor(); break;
-    case 'SAMURAI': put(drvMats.dark, at(ball(R * 1.12), 0, 0, 0)); put(drvMats.gold, at(new THREE.TorusGeometry(R * 0.85, 0.03, 6, 16, Math.PI), 0, R * 0.85, -R * 0.75)); put(drvMats.dark, at(box(R * 2.5, R * 0.45, R * 1.3, 0, 0, 0), 0, -R * 0.55, R * 0.45)); visor(); break;
-    case 'KING': put(drvMats.skin, at(ball(R), 0, 0, 0)); put(drvMats.gold, at(new THREE.CylinderGeometry(R * 0.85, R * 0.75, R * 0.65, 8, 1, true), 0, R * 1.0, 0)); put(glow, at(ball(0.04), 0, R * 1.05, -R * 0.82)); for (const sx of [-1, 1]) put(drvMats.dark, at(ball(R * 0.12), sx * R * 0.38, R * 0.15, -R * 0.9)); break;
-    case 'ROBOT': put(drvMats.white, at(box(R * 2, R * 1.8, R * 1.9, 0, 0, 0), 0, 0, 0)); put(glow, at(box(R * 1.6, R * 0.3, 0.04, 0, 0, 0), 0, R * 0.1, -R * 0.98)); put(drvMats.dark, at(new THREE.CylinderGeometry(0.012, 0.012, R * 0.9, 5), 0, R * 1.35, 0)); put(glow, at(ball(0.045), 0, R * 1.85, 0)); break;
-    case 'BEARH': put(drvMats.fur, at(ball(R * 1.15), 0, 0, 0)); for (const sx of [-1, 1]) put(drvMats.fur, at(ball(R * 0.36), sx * R * 0.78, R * 0.85, 0)); put(drvMats.fur, at(ball(R * 0.5, 1, 0.8, 1), 0, -R * 0.25, -R * 0.95)); put(drvMats.dark, at(ball(R * 0.16), 0, -R * 0.12, -R * 1.42)); for (const sx of [-1, 1]) put(drvMats.dark, at(ball(R * 0.1), sx * R * 0.4, R * 0.25, -R * 1.02)); break;
-    case 'ALIEN': put(drvMats.green, at(ball(R, 1.15, 1.45, 1.15), 0, R * 0.25, 0)); for (const sx of [-1, 1]) put(drvMats.dark, at(ball(R * 0.3, 1.4, 0.8, 0.5).rotateZ(sx * 0.5), sx * R * 0.42, R * 0.2, -R * 1.02)); break;
-    case 'BUNNY': put(shell, at(ball(R * 1.12, 1, 1.02, 1.06), 0, 0, 0)); visor(); for (const sx of [-1, 1]) { put(drvMats.white, at(ball(R * 0.22, 1, 3.2, 0.6).rotateZ(-sx * 0.18), sx * R * 0.38, R * 1.55, 0)); put(glow, at(ball(R * 0.1, 1, 2.6, 0.5).rotateZ(-sx * 0.18), sx * R * 0.38, R * 1.55, -R * 0.1)); } break;
-    case 'FIRE': put(drvMats.red, at(ball(R * 1.12), 0, 0, 0)); put(drvMats.red, at(new THREE.CylinderGeometry(R * 1.5, R * 1.5, 0.03, 18), 0, -R * 0.1, R * 0.15)); put(drvMats.gold, at(box(R * 0.5, R * 0.6, 0.04, 0, 0, 0), 0, R * 0.55, -R * 1.02)); visor(); break;
-    case 'POLICE': put(drvMats.skin, at(ball(R), 0, 0, 0)); put(drvMats.black, at(new THREE.CylinderGeometry(R * 1.1, R * 1.0, R * 0.55, 16), 0, R * 0.75, 0)); put(drvMats.black, at(box(R * 1.6, 0.03, R * 0.8, 0, 0, 0), 0, R * 0.5, -R * 0.9)); put(drvMats.gold, at(ball(R * 0.16, 1, 1, 0.4), 0, R * 0.8, -R * 1.08)); put(drvMats.dark, at(box(R * 1.5, R * 0.28, 0.04, 0, 0, 0), 0, 0, -R * 0.98)); break;
-    case 'PIRATE': put(drvMats.skin, at(ball(R), 0, 0, 0)); put(drvMats.black, at(new THREE.CylinderGeometry(R * 1.5, R * 1.5, R * 0.5, 3), 0, R * 0.85, 0)); put(drvMats.white, at(ball(R * 0.2), 0, R * 0.9, -R * 0.78)); put(drvMats.black, at(ball(R * 0.22, 1, 1, 0.4), R * 0.38, R * 0.15, -R * 0.95)); put(drvMats.dark, at(box(R * 2.1, 0.025, 0.025, 0, 0, 0).rotateZ(0.35), 0, R * 0.25, -R * 0.9)); break;
-    case 'SANTA': put(drvMats.skin, at(ball(R), 0, 0, 0)); put(drvMats.red, at(new THREE.ConeGeometry(R * 1.0, R * 1.6, 14).rotateX(0.35), 0, R * 1.2, R * 0.25)); put(drvMats.white, at(new THREE.TorusGeometry(R * 0.95, R * 0.18, 8, 18).rotateX(Math.PI / 2), 0, R * 0.55, 0)); put(drvMats.white, at(ball(R * 0.25), 0, R * 1.85, R * 0.75)); put(drvMats.white, at(ball(R * 0.75, 1, 0.9, 0.6), 0, -R * 0.55, -R * 0.6)); break;
-    case 'PANDA': put(drvMats.white, at(ball(R * 1.15), 0, 0, 0)); for (const sx of [-1, 1]) { put(drvMats.black, at(ball(R * 0.36), sx * R * 0.78, R * 0.85, 0)); put(drvMats.black, at(ball(R * 0.25, 1, 1.3, 0.5).rotateZ(sx * 0.5), sx * R * 0.42, R * 0.15, -R * 1.0)); } put(drvMats.black, at(ball(R * 0.14), 0, -R * 0.25, -R * 1.12)); break;
-    case 'WITCH': put(drvMats.skin, at(ball(R), 0, 0, 0)); put(drvMats.black, at(new THREE.CylinderGeometry(R * 1.9, R * 1.9, 0.03, 20), 0, R * 0.55, 0)); put(drvMats.black, at(new THREE.ConeGeometry(R * 0.9, R * 2.4, 14).rotateZ(0.25), -R * 0.25, R * 1.7, 0)); put(glow, at(new THREE.TorusGeometry(R * 0.82, 0.03, 6, 18).rotateX(Math.PI / 2), 0, R * 0.7, 0)); break;
-    case 'ONI': put(drvMats.red, at(ball(R * 1.1), 0, 0, 0)); for (const sx of [-1, 1]) put(drvMats.gold, at(new THREE.ConeGeometry(R * 0.22, R * 0.8, 8).rotateZ(-sx * 0.35), sx * R * 0.5, R * 1.15, 0)); put(drvMats.white, at(box(R * 1.2, R * 0.2, 0.04, 0, 0, 0), 0, -R * 0.45, -R * 1.0)); for (const sx of [-1, 1]) put(glow, at(ball(R * 0.12), sx * R * 0.38, R * 0.2, -R * 1.0)); break;
-    case 'CLOWN': put(drvMats.white, at(ball(R), 0, 0, 0)); put(drvMats.red, at(ball(R * 0.24), 0, 0, -R * 1.08)); for (const sx of [-1, 1]) for (const dy of [0.2, 0.7]) put(glow, at(ball(R * 0.42), sx * R * 0.9, R * dy, R * 0.1)); put(drvMats.red, at(box(R * 1.0, R * 0.16, 0.04, 0, 0, 0), 0, -R * 0.5, -R * 0.95)); break;
-    case 'ANGEL': put(drvMats.white, at(ball(R * 1.12), 0, 0, 0)); put(glow, at(new THREE.TorusGeometry(R * 0.85, 0.04, 6, 20).rotateX(Math.PI / 2), 0, R * 1.55, 0)); for (const sx of [-1, 1]) put(drvMats.white, at(ball(R * 0.9, 0.25, 1.4, 1).rotateZ(-sx * 0.5), sx * R * 1.5, -R * 1.2, R * 1.2)); visor(); break;
-    case 'DEVIL': put(drvMats.black, at(ball(R * 1.12), 0, 0, 0)); for (const sx of [-1, 1]) put(drvMats.red, at(new THREE.ConeGeometry(R * 0.25, R * 0.95, 8).rotateZ(-sx * 0.6), sx * R * 0.75, R * 1.0, -R * 0.2)); for (const sx of [-1, 1]) put(drvMats.red, at(ball(R * 0.14), sx * R * 0.38, R * 0.15, -R * 1.02)); put(drvMats.red, at(new THREE.ConeGeometry(R * 0.2, R * 0.5, 4).rotateX(-Math.PI / 2), 0, -R * 0.6, R * 1.6)); break;
-    case 'DINO': put(drvMats.green, at(ball(R, 1.1, 1.0, 1.5), 0, 0, -R * 0.25)); for (const i of [0, 1, 2, 3]) put(glow, at(new THREE.ConeGeometry(R * 0.18, R * 0.5, 4), 0, R * (1.0 - i * 0.15), R * (-0.5 + i * 0.45))); for (const sx of [-1, 1]) put(drvMats.black, at(ball(R * 0.12), sx * R * 0.5, R * 0.35, -R * 1.0)); put(drvMats.white, at(box(R * 1.3, R * 0.12, 0.04, 0, 0, 0), 0, -R * 0.35, -R * 1.62)); break;
-    case 'GOLDM': put(drvMats.gold, at(ball(R * 1.1), 0, 0, 0)); for (const sx of [-1, 1]) put(glow, at(ball(R * 0.17, 1.4, 0.7, 0.5), sx * R * 0.4, R * 0.15, -R * 1.02)); put(drvMats.gold, at(new THREE.ConeGeometry(R * 0.2, R * 0.7, 6), 0, R * 1.35, 0)); put(glow, at(ball(0.04), 0, R * 1.75, 0)); break;
-    case 'GHOST': put(drvMats.ghost, at(ball(R * 1.25, 1, 1.15, 1), 0, R * 0.1, 0)); for (const sx of [-1, 1]) put(drvMats.black, at(ball(R * 0.2, 1, 1.4, 0.5), sx * R * 0.4, R * 0.2, -R * 1.15)); put(drvMats.black, at(ball(R * 0.22, 1, 1.3, 0.5), 0, -R * 0.4, -R * 1.18)); break;
-    default: put(shell, at(ball(R * 1.15, 1, 1.02, 1.08), 0, 0, 0)); visor(); put(drvMats.white, at(new THREE.TorusGeometry(R * 1.16, R * 0.07, 5, 18, Math.PI).rotateY(Math.PI / 2), 0, 0, 0));   // レーサー: つやのあるヘルメット＋曲面バイザー＋白いセンターライン
+    case 'CAP': face(); bx(suit, 1.06, 0.3, 1.06, 0, 0.42, 0); bx(suit, 0.9, 0.05, 0.5, 0, 0.3, -0.7); bx(drvMats.black, 0.9, 0.18, 0.05, 0, 0.06, -0.52); break;
+    case 'NINJA': bx(drvMats.dark, 1.04, 1.04, 1.04); bx(drvMats.skin, 0.8, 0.2, 0.04, 0, 0.06, -0.53); eyes(drvMats.black, 0.06, 0.1); bx(glow, 1.1, 0.14, 1.1, 0, 0.32, 0); for (const sx of [-1, 1]) bx(glow, 0.08, 0.5, 0.05, sx * 0.1, 0.05, 0.6, 0, 0, sx * 0.35); break;
+    case 'ASTRO': bx(drvMats.white, 1.36, 1.3, 1.36); bx(drvMats.gold, 1.0, 0.62, 0.06, 0, 0.02, -0.7); bx(drvMats.white, 0.05, 0.6, 0.05, 0.45, 0.9, 0); bx(glow, 0.12, 0.12, 0.12, 0.45, 1.22, 0); break;
+    case 'CAT': helmet(); for (const sx of [-1, 1]) pyr(suit, 0.26, 0.5, sx * 0.32, 0.72, 0, -sx * 0.2); break;
+    case 'SAMURAI': bx(drvMats.dark, 1.1, 1.06, 1.1); bx(visorMat, 0.86, 0.26, 0.06, 0, 0.0, -0.57); for (const sx of [-1, 1]) bx(drvMats.gold, 0.08, 0.7, 0.05, sx * 0.22, 0.72, -0.5, 0, 0, sx * 0.5); bx(drvMats.dark, 1.5, 0.32, 1.0, 0, -0.42, 0.2, 0.25); break;
+    case 'KING': face(); eyes(); bx(drvMats.gold, 1.04, 0.28, 1.04, 0, 0.62, 0); for (const [x, z] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) pyr(drvMats.gold, 0.14, 0.32, x, 0.9, z); bx(glow, 0.16, 0.16, 0.06, 0, 0.62, -0.54); break;
+    case 'ROBOT': bx(drvMats.white, 1.2, 1.1, 1.14); bx(glow, 0.9, 0.18, 0.05, 0, 0.06, -0.59); bx(drvMats.dark, 0.06, 0.5, 0.06, 0, 0.8, 0); bx(glow, 0.16, 0.16, 0.16, 0, 1.08, 0); for (const sx of [-1, 1]) bx(drvMats.dark, 0.12, 0.36, 0.36, sx * 0.64, 0, 0); break;
+    case 'BEARH': bx(drvMats.fur, 1.16, 1.08, 1.1); for (const sx of [-1, 1]) bx(drvMats.fur, 0.34, 0.34, 0.2, sx * 0.46, 0.62, 0); bx(drvMats.fur, 0.5, 0.36, 0.3, 0, -0.18, -0.66); bx(drvMats.black, 0.2, 0.12, 0.06, 0, -0.06, -0.82); eyes(drvMats.black, 0.2, 0.12); break;
+    case 'ALIEN': bx(drvMats.green, 1.1, 1.5, 1.1, 0, 0.22, 0); for (const sx of [-1, 1]) bx(drvMats.black, 0.36, 0.22, 0.06, sx * 0.25, 0.2, -0.56, 0, 0, sx * 0.4); break;
+    case 'BUNNY': helmet(); for (const sx of [-1, 1]) { bx(drvMats.white, 0.2, 0.8, 0.12, sx * 0.22, 0.9, 0, 0, 0, -sx * 0.15); bx(glow, 0.08, 0.56, 0.02, sx * 0.22, 0.9, -0.07, 0, 0, -sx * 0.15); } break;
+    case 'FIRE': helmet(drvMats.red); bx(drvMats.red, 1.6, 0.06, 1.7, 0, -0.08, 0.1); bx(drvMats.gold, 0.3, 0.36, 0.05, 0, 0.36, -0.57); break;
+    case 'POLICE': face(); eyes(drvMats.black, 0.04, 0.16); bx(drvMats.black, 1.08, 0.36, 1.08, 0, 0.62, 0); bx(drvMats.black, 0.9, 0.05, 0.5, 0, 0.46, -0.7); bx(drvMats.gold, 0.18, 0.18, 0.05, 0, 0.66, -0.56); break;
+    case 'PIRATE': face(); { const g = new THREE.CylinderGeometry(0.95 * Hs, 0.95 * Hs, 0.36 * Hs, 3).translate(H.x, H.y + 0.66 * Hs, H.z); put(drvMats.black, g); } bx(drvMats.white, 0.2, 0.2, 0.05, 0, 0.7, -0.5); bx(drvMats.black, 0.26, 0.22, 0.05, 0.22, 0.08, -0.52); bx(drvMats.black, 1.04, 0.05, 0.05, 0, 0.22, -0.52, 0, 0, 0.3); break;
+    case 'SANTA': face(); eyes(); bx(drvMats.white, 1.14, 0.24, 1.14, 0, 0.46, 0); pyr(drvMats.red, 0.62, 0.9, 0, 0.98, 0.12, 0, 0.35); bx(drvMats.white, 0.24, 0.24, 0.24, 0, 1.34, 0.42); bx(drvMats.white, 0.9, 0.5, 0.3, 0, -0.42, -0.42); break;
+    case 'PANDA': bx(drvMats.white, 1.14, 1.06, 1.08); for (const sx of [-1, 1]) { bx(drvMats.black, 0.32, 0.32, 0.2, sx * 0.46, 0.6, 0); bx(drvMats.black, 0.26, 0.3, 0.05, sx * 0.25, 0.08, -0.55); } bx(drvMats.black, 0.2, 0.12, 0.05, 0, -0.18, -0.56); break;
+    case 'WITCH': face(); eyes(); bx(drvMats.black, 1.9, 0.05, 1.9, 0, 0.5, 0); pyr(drvMats.black, 0.62, 1.4, -0.1, 1.2, 0, 0.25); bx(glow, 1.06, 0.12, 1.06, 0, 0.6, 0); break;
+    case 'ONI': bx(drvMats.red, 1.1, 1.06, 1.1); for (const sx of [-1, 1]) pyr(drvMats.gold, 0.16, 0.6, sx * 0.3, 0.76, 0, -sx * 0.3); bx(drvMats.white, 0.62, 0.14, 0.05, 0, -0.26, -0.56); eyes(glow, 0.14, 0.16); break;
+    case 'CLOWN': face(drvMats.white); eyes(); bx(drvMats.red, 0.24, 0.24, 0.2, 0, -0.06, -0.6); bx(drvMats.red, 0.6, 0.1, 0.05, 0, -0.3, -0.52); for (const sx of [-1, 1]) { bx(glow, 0.4, 0.4, 0.5, sx * 0.62, 0.3, 0.05); bx(glow, 0.3, 0.3, 0.4, sx * 0.7, -0.08, 0.12); } break;
+    case 'ANGEL': helmet(drvMats.white); bx(glow, 1.0, 0.06, 0.1, 0, 0.9, -0.45); bx(glow, 1.0, 0.06, 0.1, 0, 0.9, 0.45); bx(glow, 0.1, 0.06, 1.0, -0.45, 0.9, 0); bx(glow, 0.1, 0.06, 1.0, 0.45, 0.9, 0); for (const sx of [-1, 1]) bx(drvMats.white, 0.12, 1.4, 0.9, sx * 0.95, -1.1, 0.9, 0, 0, sx * 0.4); break;
+    case 'DEVIL': bx(drvMats.black, 1.1, 1.06, 1.1); for (const sx of [-1, 1]) pyr(drvMats.red, 0.16, 0.66, sx * 0.48, 0.66, -0.1, -sx * 0.7); eyes(drvMats.red, 0.1, 0.16); pyr(drvMats.red, 0.18, 0.4, 0, -0.9, 1.4, 0, -Math.PI / 2); break;
+    case 'DINO': bx(drvMats.green, 1.08, 1.0, 1.5, 0, 0, -0.2); for (const i of [0, 1, 2, 3]) pyr(glow, 0.16, 0.36, 0, 0.62 - i * 0.12, -0.5 + i * 0.4); eyes(drvMats.black, 0.24, 0.14); bx(drvMats.white, 0.9, 0.1, 0.05, 0, -0.26, -0.96); break;
+    case 'GOLDM': bx(drvMats.gold, 1.1, 1.08, 1.1); for (const sx of [-1, 1]) bx(glow, 0.3, 0.12, 0.05, sx * 0.24, 0.1, -0.56); pyr(drvMats.gold, 0.22, 0.6, 0, 0.84, 0); bx(glow, 0.12, 0.12, 0.12, 0, 1.18, 0); break;
+    case 'GHOST': bx(drvMats.ghost, 1.2, 1.3, 1.2, 0, 0.1, 0); for (const sx of [-1, 1]) bx(drvMats.black, 0.2, 0.3, 0.05, sx * 0.24, 0.2, -0.61); bx(drvMats.black, 0.3, 0.2, 0.05, 0, -0.24, -0.61); break;
+    default: helmet(); bx(stripe, 0.18, 0.06, 1.12, 0, 0.53, 0); bx(drvMats.dark, 0.7, 0.24, 0.4, 0, -0.42, -0.34);   // レーサー: 四角いヘルメット＋光るバイザー＋白いセンターライン＋あご
   }
   for (const [b, geos] of bin) G.add(new THREE.Mesh(mergeGeometries(geos.map(g => g.index ? g.toNonIndexed() : g)), b === 'glow' ? sharedMats.neon : drvLitMat));
   G.userData = { cos, col };
