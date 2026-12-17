@@ -5720,7 +5720,7 @@ function dsCombo(rar) {
 const dsCell = k => `<div class='sy ${DS_CLS[k]}'>${k === 'BAR' ? '<b>BAR</b>' : k}</div>`;
 // 筐体（live=false はメニューの飾り）
 const dsMachine = (sc = '#ff2bd6', live = true, cell = '') => `<div class='cabw' ${live ? "id='dsW'" : ''}><div class='cab' ${live ? "id='dsM'" : ''} style='--sc:${sc};${cell ? `--cell:${cell};` : ''}'>
-  <div class='cab-top'><div class='bulbs'>${Array.from({ length: 14 }, (_, k) => `<i style='animation-delay:${(-k * 0.07).toFixed(2)}s'></i>`).join('')}</div><div class='cab-logo'>DOPAMINE<small>SLOT MACHINE</small></div></div>
+  <div class='cab-top'><div class='bulbs'>${Array.from({ length: 14 }, (_, k) => `<i style='animation-delay:${(-k * 0.07).toFixed(2)}s'></i>`).join('')}</div><div class='cab-logo'>PIT STOP<small>PRIZE MACHINE</small></div></div>
   <div class='cab-face'><div class='sled'></div><div class='reelwin'>${[0, 1, 2].map(i => `<div class='dsreel' ${live ? `id='dsR${i}'` : ''}>${live ? '' : `<div class='strip'>${['★', '7', 'BAR'].map(dsCell).join('')}</div>`}</div>`).join('')}<div class='payline'></div><div class='glass'></div></div><div class='sled'></div></div>
   <div class='cab-panel'><div class='led'><small>CREDIT</small><b ${live ? "id='dsCr'" : ''}>${PF.neon}</b></div><div class='led'><small>BET</small><b ${live ? "id='dsBet'" : ''}>300</b></div><div class='led win'><small>WIN</small><b ${live ? "id='dsWin'" : ''}>---</b></div></div>
   <div class='cab-btns'>${[0, 1, 2].map(i => `<button class='stopb' ${live ? `id='dsS${i}'` : ''}>STOP</button>`).join('')}</div>
@@ -7800,6 +7800,42 @@ body,button,input,select,textarea{font-family:'Saira Condensed','Zen Kaku Gothic
 #intro .in-tap{position:relative;margin-top:7vh;color:#fff;font-style:italic;font-weight:900;letter-spacing:.4em;font-size:clamp(14px,2.4vw,20px);background:var(--red);padding:6px 30px;clip-path:var(--slant);animation:inFade .5s ease 1.3s both,inBlink 1s steps(2) 1.8s infinite}
 @keyframes inFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes inBlink{50%{opacity:.35}}
+/* ---- スロット筐体: ピットのガレージにある「レース用マシン」風（カーボンの黒・赤い枠・黄色の警告ストライプ・デジタル表示） ---- */
+.cab,.slotroom .cab{background:var(--k1) !important;background-image:var(--carbon) !important;border:0 !important;padding:10px 12px 12px !important;
+  box-shadow:inset 0 0 0 3px #000,inset 0 0 0 5px var(--red),0 18px 0 -8px #000 !important;clip-path:polygon(0 22px,22px 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%) !important}
+.slotroom .cab::after{display:none !important}
+.cab.reach,.cab.hot{box-shadow:inset 0 0 0 3px #000,inset 0 0 0 6px var(--yel),0 0 40px rgba(255,214,10,.45) !important}
+.cab.rainbow{box-shadow:inset 0 0 0 3px #000,inset 0 0 0 6px #fff,0 0 60px rgba(255,255,255,.6) !important}
+.cab-top,.slotroom .cab-top{background:repeating-linear-gradient(-45deg,var(--yel) 0 12px,#000 12px 24px) !important;border:0 !important;padding:5px 5px 0 !important;margin:-2px -2px 8px !important;box-shadow:none !important}
+.bulbs{background:#000 !important;padding:4px 6px !important;gap:4px !important;display:flex !important;justify-content:space-between}
+.bulbs i,.slotroom .bulbs i{width:auto !important;flex:1;height:6px !important;background:var(--red) !important;box-shadow:none !important;animation:ledRun 1s steps(2) infinite !important}
+.cab.hot .bulbs i{background:var(--yel) !important;animation-duration:.25s !important}
+@keyframes ledRun{50%{opacity:.18}}
+.cab-logo,.slotroom .cab-logo{background:#000 !important;color:#fff !important;font-family:'Saira Condensed',sans-serif !important;font-style:italic;font-weight:900 !important;letter-spacing:.14em !important;text-shadow:none !important;border:0 !important;padding:3px 0 5px !important;-webkit-text-fill-color:#fff !important;background-clip:border-box !important;-webkit-background-clip:border-box !important}
+.cab-logo small,.slotroom .cab-logo small{color:var(--yel) !important;-webkit-text-fill-color:var(--yel) !important;letter-spacing:.5em !important;font-style:italic;opacity:1 !important}
+.cab-face{background:#000 !important;border:0 !important;padding:6px !important;box-shadow:inset 0 0 0 2px var(--kl) !important}
+.reelwin,.slotroom .reelwin{background:#000 !important;border:0 !important;box-shadow:inset 0 0 0 2px var(--yel) !important;gap:3px !important;padding:3px !important}
+.dsreel{background:linear-gradient(180deg,#0a0a0e,#191922 50%,#0a0a0e) !important;border:0 !important;box-shadow:none !important}
+.dsreel::after{background:linear-gradient(180deg,rgba(0,0,0,.85),transparent 32%,transparent 68%,rgba(0,0,0,.85)) !important}
+.dsreel .sy{font-family:'Saira Condensed',sans-serif !important;font-style:italic;font-weight:900 !important;color:#fff;text-shadow:none !important}
+.dsreel .sy b{background:var(--yel) !important;color:#000 !important;border:0 !important;padding:0 .3em;font-style:italic;-webkit-text-fill-color:#000 !important;box-shadow:none !important}
+.payline{background:var(--red) !important;height:3px !important;box-shadow:0 0 10px var(--red) !important;opacity:.95 !important}
+.glass{display:none !important}
+.sled{background:var(--red) !important;box-shadow:none !important;height:3px !important}
+.cab-panel{gap:4px !important;margin-top:8px !important}
+.led,.slotroom .led{background:#000 !important;border:0 !important;box-shadow:inset 0 -2px 0 var(--kl) !important;clip-path:var(--slant);padding:2px 16px 2px 14px !important;overflow:visible !important}
+.slotroom .paytable,.slotroom [class*='pay'],.slotroom .dsbtn{border-color:var(--kl) !important;background:var(--k1) !important;color:#fff !important}
+.led small{color:rgba(255,255,255,.55) !important;font-style:italic;letter-spacing:.2em !important}
+.led b{color:var(--yel) !important;text-shadow:none !important;font-family:'Saira Condensed',sans-serif !important;font-style:italic;font-weight:900 !important}
+.led.win b{color:var(--red) !important}
+.stopb,.slotroom .stopb{background:var(--k3) !important;border:0 !important;color:rgba(255,255,255,.5) !important;clip-path:var(--slant);box-shadow:inset 0 -4px 0 #000 !important;font-style:italic;font-weight:900 !important;letter-spacing:.1em}
+.stopb.on,.slotroom .stopb.on{background:var(--red) !important;color:#fff !important;animation:ledRun .5s steps(2) infinite}
+.slotroom .stopb.done{background:var(--k2) !important;color:rgba(255,255,255,.25) !important;animation:none}
+.cointray{background:#000 !important;border:0 !important;box-shadow:inset 0 3px 0 var(--kl) !important}
+.lever,.slotroom .lever{background:linear-gradient(90deg,#3a3a48,#8a8a9a,#3a3a48) !important;border:0 !important;box-shadow:none !important}
+.lever::before,.slotroom .lever::before{background:var(--red) !important;box-shadow:inset -4px -4px 0 rgba(0,0,0,.35) !important;border-radius:0 !important;transform:rotate(45deg)}
+.slotroom .lever.ready::before{background:var(--yel) !important;animation:ledRun .5s steps(2) infinite}
+#gFx.slotroom::before{background:repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 2px,transparent 2px 80px) !important}
 /* ---- 画面の切り替え（斜めのワイプ） ---- */
 #wipe{position:fixed;top:0;bottom:0;left:-15vw;width:130vw;z-index:90;pointer-events:none;display:flex;transform:translateX(-120%)}
 #wipe i{flex:1;background:var(--k0);transform:skewX(-14deg)}
