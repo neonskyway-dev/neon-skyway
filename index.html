@@ -4226,8 +4226,8 @@ function countdownTick(dt) {
     game.cdT = (game.netGo - Date.now()) / 1000 + 0.6;
     if (game.cdT - 0.6 > 3 && game.cdLast !== 9) { game.cdLast = 9; $('countdown').innerHTML = `<div class="cd font-black neon-cyan jp" style="font-size:42px">READY…</div>`; }
   } else game.cdT -= dt; cam.intro = clamp((game.cdT - 0.6) / 3, 0, 1); cam2.intro = cam.intro;
-  const n = Math.ceil(game.cdT - 0.6);
-  if (n !== game.cdLast && n >= 0 && n <= 3) {
+  const n = Math.max(0, Math.ceil(game.cdT - 0.6));   // 重い端末で GO の瞬間を飛び越えても、必ず GO になる（マイナスにしない）
+  if (n !== game.cdLast && n <= 3) {
     game.cdLast = n;
     $('countdown').innerHTML = `<div class="cd font-black ${n === 0 ? 'neon-pink' : 'neon-cyan'}" style="font-size:${n === 0 ? 120 : 140}px">${n === 0 ? 'GO!' : n}</div>`;
     SND.beep(n === 0); vib(n === 0 ? 120 : 30);
