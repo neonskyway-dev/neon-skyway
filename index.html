@@ -4062,20 +4062,27 @@ let lastKmh = -1, lastBoostState = null; const hudCache = {};
 function setHTML(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).innerHTML = v; } }
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function drawSpeedo(kmh, b) {
+  // 角ばったデジタルメーター: 斜めに並んだタコメーターのバー＋ギア＋速度（丸いメーターをやめた）
   const c = speedo; c.clearRect(0, 0, 300, 300);
-  const cx = 150, cy = 158, R = 118, a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
-  c.lineCap = 'round'; c.lineWidth = 16;
-  c.strokeStyle = 'rgba(255,255,255,.09)'; c.beginPath(); c.arc(cx, cy, R, a0, a1); c.stroke();
-  const a = a0 + (a1 - a0) * clamp(kmh / 420, 0, 1);
-  const g = c.createLinearGradient(30, 280, 280, 30); g.addColorStop(0, '#29f3ff'); g.addColorStop(0.6, '#9d6bff'); g.addColorStop(1, '#ff2bd6');
-  c.shadowBlur = 22; c.shadowColor = b ? '#ff2bd6' : '#29f3ff';
-  c.strokeStyle = g; c.beginPath(); c.arc(cx, cy, R, a0, Math.max(a, a0 + 0.01)); c.stroke();
-  c.shadowBlur = 0; c.lineWidth = 3;
-  for (let i = 0; i <= 14; i++) { const t = a0 + (a1 - a0) * i / 14; c.strokeStyle = i * 30 <= kmh ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.25)'; c.beginPath(); c.moveTo(cx + Math.cos(t) * (R - 30), cy + Math.sin(t) * (R - 30)); c.lineTo(cx + Math.cos(t) * (R - (i % 2 ? 22 : 16)), cy + Math.sin(t) * (R - (i % 2 ? 22 : 16))); c.stroke(); }
-  c.textAlign = 'center'; c.fillStyle = '#fff'; c.shadowColor = b ? '#ff2bd6' : '#29f3ff'; c.shadowBlur = 14;
-  c.font = 'italic 900 84px "Saira Condensed", sans-serif'; c.fillText(String(kmh), cx, cy + 26);
-  c.shadowBlur = 0; c.font = 'italic 700 22px "Saira Condensed", sans-serif'; c.fillStyle = 'rgba(255,255,255,.7)'; c.fillText('km/h', cx, cy + 54);
-  if (b) { c.font = 'italic 900 24px "Saira Condensed", sans-serif'; c.fillStyle = '#ff2bd6'; c.shadowColor = '#ff2bd6'; c.shadowBlur = 12; c.fillText('BOOST', cx, cy + 92); }
+  const f = clamp(kmh / 420, 0, 1), N = 18, gear = kmh < 5 ? 'N' : String(Math.min(7, 1 + Math.floor(kmh / 64)));
+  const sk = 0.22;   // 斜め
+  c.save(); c.transform(1, 0, -sk, 1, 40, 0);
+  c.fillStyle = 'rgba(6,6,9,.82)'; c.beginPath(); c.moveTo(20, 96); c.lineTo(292, 96); c.lineTo(292, 288); c.lineTo(36, 288); c.lineTo(20, 272); c.closePath(); c.fill();
+  c.fillStyle = b ? '#ff1e56' : '#ffd60a'; c.fillRect(20, 96, 272, 5);
+  for (let i = 0; i < N; i++) {   // タコメーター（右へ行くほど高い）
+    const x = 30 + i * 14.6, h = 10 + i * 2.6, on = i / N < f;
+    c.fillStyle = on ? (i >= N - 3 ? '#ff1e56' : i >= N - 7 ? '#ffd60a' : '#00e5ff') : 'rgba(255,255,255,.12)';
+    c.fillRect(x, 150 - h, 10, h);
+  }
+  c.restore();
+  c.save(); c.transform(1, 0, -sk, 1, 40, 0);
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = 'rgba(255,255,255,.55)'; c.font = 'italic 800 20px "Saira Condensed", sans-serif'; c.textAlign = 'left'; c.fillText('GEAR', 34, 186);
+  c.fillStyle = '#fff'; c.font = 'italic 900 78px "Saira Condensed", sans-serif'; c.fillText(gear, 34, 262);
+  c.fillStyle = '#fff'; c.font = 'italic 900 96px "Saira Condensed", sans-serif'; c.textAlign = 'right'; c.fillText(String(kmh), 284, 248);
+  c.fillStyle = 'rgba(255,255,255,.6)'; c.font = 'italic 800 22px "Saira Condensed", sans-serif'; c.fillText('KM/H', 284, 276);
+  if (b) { c.fillStyle = '#ff1e56'; c.fillRect(120, 158, 164, 26); c.fillStyle = '#fff'; c.font = 'italic 900 22px "Saira Condensed", sans-serif'; c.textAlign = 'center'; c.fillText('BOOST', 202, 179); }
+  c.restore();
 }
 const miniBase = document.createElement('canvas'); miniBase.width = 240; miniBase.height = 170;
 let mapXf = () => [0, 0];
@@ -4203,16 +4210,74 @@ function updateScreenFX(dt) {
 /* =====================================================================
    17. 進行
    ===================================================================== */
-function showOnly(id) { for (const k of ['title', 'result', 'pause', 'garage', 'stageSel', 'netPanel', 'meta']) { const el = $(k); el.classList.toggle('hidden', k !== id); el.classList.toggle('flex', k === id); } }
+let _shown = 'title';
+function showOnly(id) { if (id !== _shown && document.body.dataset.ready) Show.wipe(); _shown = id; for (const k of ['title', 'result', 'pause', 'garage', 'stageSel', 'netPanel', 'meta']) { const el = $(k); el.classList.toggle('hidden', k !== id); el.classList.toggle('flex', k === id); } }
 function computeRanks() {
   const key = c => c.retired ? -1e7 + c.s : c.finished ? 1e7 - (c.finishTime || 0) * 100 - c.finishOrder * 0.001 : c.s;
   const arr = [...cars].sort((a, b) => key(b) - key(a));
   arr.forEach((c, i) => c.rank = i + 1); return arr;
 }
+/* ---- 演出: 画面ワイプ・スタートシグナル・チェッカーフラッグ・オープニング ---- */
+const Show = {
+  wipe() { let w = $('wipe'); if (!w) { w = document.createElement('div'); w.id = 'wipe'; w.innerHTML = '<i></i><i></i><i></i><i></i><i></i>'; document.body.appendChild(w); } w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); },
+  // F1 のようなスタートシグナル: 赤いライトが1つずつ点いて、全部消えたら GO
+  lights(lit) {
+    $('countdown').innerHTML = `<div class='sig'><div class='sig-bar'>${[0, 1, 2, 3, 4].map(i => `<div class='sig-col'><i class='${i < lit ? 'on' : ''}'></i><i class='${i < lit ? 'on' : ''}'></i></div>`).join('')}</div><div class='sig-lbl'>${lit < 5 ? 'GET READY' : 'HOLD…'}</div></div>`;
+  },
+  go() { $('countdown').innerHTML = `<div class='sig'><div class='sig-bar'>${[0, 1, 2, 3, 4].map(() => `<div class='sig-col'><i class='g'></i><i class='g'></i></div>`).join('')}</div><div class='go-txt'>GO</div></div>`; setTimeout(() => { if (game.state === 'play') $('countdown').innerHTML = ''; }, 900); },
+  flag(win) {
+    const f = document.createElement('div'); f.className = 'flagSweep'; f.innerHTML = `<div class='flag-band'></div><div class='flag-txt'>${win ? 'WINNER' : 'FINISH'}</div>`;
+    document.body.appendChild(f); setTimeout(() => f.remove(), 2200);
+  },
+  banner(main, sub, col = 'var(--red)') {
+    const b = document.createElement('div'); b.className = 'rbanner'; b.style.setProperty('--bc', col);
+    b.innerHTML = `<div class='rb-sub'>${sub}</div><div class='rb-main'>${main}</div>`; document.body.appendChild(b); setTimeout(() => b.remove(), 2300);
+  },
+  // オープニング: ロゴが叩きつけられて「TAP TO START」（タップで音も使えるようになる）
+  intro() {
+    if (DEBUG && !/[?&]intro\b/.test(location.search)) return;
+    const o = document.createElement('div'); o.id = 'intro';
+    o.innerHTML = `<div class='in-stripes'>${'<i></i>'.repeat(9)}</div><div class='in-logo'><span class='a'>NEON</span><span class='b'>SKYWAY</span></div><div class='in-check'></div><div class='in-kick'>CYBER HIGHWAY GRAND PRIX</div><div class='in-tap'>TAP TO START</div>`;
+    document.body.appendChild(o);
+    const go = () => { o.removeEventListener('pointerdown', go); SND.init(); Voice.unlock(); SND.beep(true); vib([20, 30, 60]); Show.wipe(); setTimeout(() => o.remove(), 260); };
+    setTimeout(() => o.addEventListener('pointerdown', go), 700);
+  },
+};
+// ライバル: レースごとに CPU の1台がライバル。並ぶと DUEL!、抜くと RIVAL DOWN!（ボーナス）、最後に勝ち負け
+const RIVAL = { duelDist: 9, cd: 7, bonus: 2000, neon: 60 };
+const Rival = {
+  c: null, ahead: true, duelT: 0, wins: 0,
+  start() {
+    this.c = null; this.duelT = 0;
+    if (game.mode === 'ta' || game.practice || game.split || game.tut) return;
+    const cpus = cars.filter(o => !o.isPlayer && !o.ctrl && (!o.remote || String(o.remote).startsWith('cpu:'))); if (!cpus.length) return;
+    cpus.sort((a, b) => Math.abs(a.s - player.s - 8) - Math.abs(b.s - player.s - 8));   // すぐ前に並んだ相手
+    const r = this.c = cpus[0]; this.ahead = r.s > player.s; r.ai.skill = Math.max(r.ai.skill, 1) * 1.04;
+    if (r.model && !r.model.rivalTag) titleTag(r, 'RIVAL', true), r.model.rivalTag = r.model.ttl;
+    else if (r.model?.rivalTag) r.model.rivalTag.visible = true;
+    setTimeout(() => { if (this.c === r && game.state !== 'title') Show.banner(r.name, 'YOUR RIVAL', 'var(--red)'); }, 900);
+  },
+  clear() { if (this.c?.model?.rivalTag) this.c.model.rivalTag.visible = false; this.c = null; },
+  tick(dt) {
+    const r = this.c; if (!r || game.state !== 'play' || !cars.includes(r)) return;
+    this.duelT -= dt;
+    const d = r.s - player.s, side = Math.abs(r.x - player.x);
+    if (Math.abs(d) < RIVAL.duelDist && side < 7 && this.duelT <= 0 && !player.finished && !r.finished) { this.duelT = RIVAL.cd; Show.banner('DUEL!', r.name, 'var(--yel)'); vib([20, 20, 20]); if (Math.random() < 0.6) say([`ライバル${r.name}と並んだ！ デュエル！`, '一騎打ちだ！ 譲るな！'], 2); }
+    const nowAhead = d > 0;
+    if (this.ahead && !nowAhead && d < -2.5) { this.ahead = false; addScore(RIVAL.bonus); player.nitro = Math.min(100, player.nitro + 40); Dopa.ev('pass'); SND.jackpot?.(); vib([30, 30, 30, 30, 120]); Show.banner('RIVAL DOWN!', `+${RIVAL.bonus}`, 'var(--red)'); say([`ライバル${r.name}を抜いた！`, 'ライバル撃破！ 見事！'], 3); }
+    else if (!this.ahead && nowAhead && d > 2.5) { this.ahead = true; Show.banner('STRIKES BACK', r.name, 'var(--cya)'); }
+  },
+  finish() {
+    const r = this.c; if (!r) return null;
+    const won = player.finished && (!r.finished || player.finishOrder < r.finishOrder || player.rank < r.rank);
+    if (won) { PF.neon += RIVAL.neon; PF.tot.rival = (PF.tot.rival || 0) + 1; }
+    return won;
+  },
+};
 function startGame() {
   SND.init(); Voice.unlock(); game.netGo = 0;
   if (isTouch) { try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
-  setupRace(game.nCpu);
+  setupRace(game.nCpu); Rival.clear();
   { const base = CAR_TYPES[player.type].stats, T = tuneOf(player.type), ok = tuneAllowed();   // チューン（対象外のモードでは素の性能）
     player.stats = ok && (T.acc || T.hdl) ? { ...base, acc: base.acc * (1 + T.acc * SHOP.tune.step), hdl: base.hdl * (1 + T.hdl * SHOP.tune.step) } : base; }
   Modes.apply();
@@ -4222,7 +4287,7 @@ function startGame() {
   game.splitEndT = 0; resize();
   $('touchHints').style.display = isTouch ? '' : 'none'; $('keyHint').style.display = isTouch ? 'none' : '';
   $('btnDrift').style.display = isTouch && driftManual() && !game.split ? '' : 'none';
-  game.state = 'countdown'; game.cdT = 3.8; game.cdLast = 4; cam.intro = 1; resize();
+  game.state = 'countdown'; game.cdT = 3.8; game.cdLast = 4; game.cdLit = -1; cam.intro = 1; resize(); Rival.start();
   SND.pickTrack(); SND.startMusic('intro', true); Meta.onStart();
   say(LINES.start, 3);
   pop(`STAGE ${stageIdx + 1}: ${STAGE.key}`, hex(STAGE.theme.rails[1]), 26);
@@ -4233,10 +4298,11 @@ function countdownTick(dt) {
     if (game.cdT - 0.6 > 3 && game.cdLast !== 9) { game.cdLast = 9; $('countdown').innerHTML = `<div class="cd font-black neon-cyan jp" style="font-size:42px">READY…</div>`; }
   } else game.cdT -= dt; cam.intro = clamp((game.cdT - 0.6) / 3, 0, 1); cam2.intro = cam.intro;
   const n = Math.max(0, Math.ceil(game.cdT - 0.6));   // 重い端末で GO の瞬間を飛び越えても、必ず GO になる（マイナスにしない）
+  const lit = clamp(Math.floor((3.4 - (game.cdT - 0.6)) / 0.56), 0, 5);   // スタートシグナル: 赤いライトが1つずつ点く
+  if (n > 0 && game.cdT - 0.6 <= 3 && lit !== game.cdLit) { game.cdLit = lit; Show.lights(lit); if (lit > 0) { SND.beep(false); vib(25); } }
   if (n !== game.cdLast && n <= 3) {
     game.cdLast = n;
-    $('countdown').innerHTML = `<div class="cd font-black ${n === 0 ? 'neon-pink' : 'neon-cyan'}" style="font-size:${n === 0 ? 120 : 140}px">${n === 0 ? 'GO!' : n}</div>`;
-    SND.beep(n === 0); vib(n === 0 ? 120 : 30);
+    if (n === 0) { Show.go(); SND.beep(true); vib(120); }
     if (n === 0) {
       game.state = 'play'; SND.startMusic('game', true);
       if (NET.racing && game.netGo) game.elapsed = Math.max(0, (Date.now() - game.netGo) / 1000);
@@ -4249,6 +4315,8 @@ function countdownTick(dt) {
 function finishRace() {
   game.state = 'finish'; game.endT = 0;
   const r = player.rank;
+  Show.flag(r === 1);
+  { const rw = Rival.finish(), rn = Rival.c?.name; if (rw !== null) setTimeout(() => Show.banner(rw ? 'RIVAL BEATEN' : 'RIVAL WINS', rw ? `${rn} ／ NEON +${RIVAL.neon}` : rn, rw ? 'var(--yel)' : 'var(--cya)'), 1500); }
   const bonus = Math.max(0, cars.length + 1 - r) * 1500;
   addScore(bonus);
   pop(r === 1 ? 'WINNER!!' : `FINISH! ${r}${ordinal(r)}`, '#ffd400', 50); setTimeout(() => pop(`POSITION BONUS +${bonus}`, '#29f3ff', 24), 450);
@@ -7220,6 +7288,7 @@ function update(dt) {
   Pad.poll();
   if (input.boostReq) { input.boostReq = false; tryBoost(); }
   if (input.tauntReq) { input.tauntReq = false; if (st === 'play') Taunt.toggle(); }
+  if (st === 'play') Rival.tick(dt);
   if (st === 'play' || st === 'result') Taunt.tick(dt);
   if (input.itemReq) { input.itemReq = false; if (st === 'play') { if (player.item && player.roulette <= 0) useItem(player); else SND.buzz(); } }
   if (game.split && p2) {
@@ -7323,6 +7392,7 @@ toTitle();
 $('loading').remove();
 requestAnimationFrame(frame);
 window.__nsBoot?.();
+document.body.dataset.ready = '1'; Show.intro();
 if (window.__nsNoSave) setTimeout(() => toast('この端末・ブラウザの設定ではセーブできません（プライベートモードなど）。記録はページを閉じると消えます', '#ffd400', 6000), 1500);
 if (PF_BROKEN) setTimeout(() => toast('セーブデータが壊れていたので新しく始めました（元のデータは ns_pf_broken に退避）', '#ffd400', 6000), 1500);
 // 検証用フック（DEBUG のときだけ。ビルドでこの行から下は削除される）
@@ -7589,14 +7659,51 @@ body,button,input,select,textarea{font-family:'Saira Condensed','Zen Kaku Gothic
 /* スロット筐体もカクカクに */
 .cab,.slotroom .cab{clip-path:polygon(0 18px,18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
 #gFx.slotroom{background:radial-gradient(ellipse at 50% 30%,#1a1408 0%,#060609 70%) !important}
+/* ---- スタートシグナル（F1 風） ---- */
+#countdown{align-items:flex-start !important;padding-top:14vh}
+.sig{display:flex;flex-direction:column;align-items:center;gap:10px}
+.sig-bar{display:flex;gap:10px;padding:10px 14px;background:var(--k0);clip-path:var(--slant);box-shadow:inset 0 -4px 0 var(--kl)}
+.sig-col{display:flex;flex-direction:column;gap:6px;padding:6px;background:#16161c}
+.sig-col i{width:clamp(22px,5.5vh,40px);height:clamp(22px,5.5vh,40px);background:#2a0a10;display:block}
+.sig-col i.on{background:#ff1e2e;box-shadow:0 0 18px #ff1e2e,0 0 4px #fff inset}
+.sig-col i.g{background:#14ff6a;box-shadow:0 0 18px #14ff6a}
+.sig-lbl{font-style:italic;font-weight:900;letter-spacing:.4em;color:#fff;background:var(--red);padding:2px 16px;clip-path:var(--slant);font-size:12px}
+.go-txt{font-style:italic;font-weight:900;font-size:clamp(70px,20vh,150px);line-height:.9;color:#fff;text-shadow:6px 6px 0 var(--red);animation:goIn .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes goIn{0%{transform:scale(2.4) skewX(-12deg);opacity:0}100%{transform:scale(1) skewX(-12deg);opacity:1}}
+/* ---- チェッカーフラッグ ---- */
+.flagSweep{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}
+.flag-band{position:absolute;top:34%;left:-20%;width:140%;height:26vh;background:conic-gradient(#fff 25%,#000 0 50%,#fff 0 75%,#000 0) 0 0/36px 36px;transform:skewY(-6deg) translateX(-110%);animation:flagIn 1.9s cubic-bezier(.6,0,.3,1) both;box-shadow:0 0 0 6px var(--red)}
+.flag-txt{position:absolute;top:40%;width:100%;text-align:center;font-style:italic;font-weight:900;font-size:clamp(48px,13vh,110px);color:#fff;text-shadow:6px 6px 0 var(--red),0 0 30px #000;letter-spacing:.06em;animation:flagT 1.9s ease both}
+@keyframes flagIn{0%{transform:skewY(-6deg) translateX(-110%)}35%,65%{transform:skewY(-6deg) translateX(0)}100%{transform:skewY(-6deg) translateX(110%)}}
+@keyframes flagT{0%,20%{opacity:0;transform:scale(1.8)}32%{opacity:1;transform:scale(1)}72%{opacity:1}100%{opacity:0;transform:translateX(40px)}}
+/* ---- ライバル・デュエルのバナー ---- */
+.rbanner{position:fixed;left:0;top:18%;z-index:55;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;animation:rbIn 2.3s cubic-bezier(.2,.9,.3,1) both}
+.rb-sub{background:var(--k0);color:#fff;font-style:italic;font-weight:800;letter-spacing:.3em;font-size:11px;padding:3px 28px 3px 18px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.rb-main{background:var(--bc);color:#fff;font-style:italic;font-weight:900;font-size:clamp(26px,7vh,46px);line-height:1;padding:4px 44px 6px 18px;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%);text-shadow:3px 3px 0 rgba(0,0,0,.35);letter-spacing:.04em}
+@keyframes rbIn{0%{transform:translateX(-105%)}14%,82%{transform:translateX(0)}100%{transform:translateX(-105%)}}
+/* ---- オープニング ---- */
+#intro{position:fixed;inset:0;z-index:95;background:var(--k0);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+#intro .in-stripes{position:absolute;inset:0;display:flex;gap:3vw;transform:skewX(-20deg);opacity:.5}
+#intro .in-stripes i{flex:1;background:linear-gradient(180deg,transparent,rgba(255,30,86,.25),transparent);animation:inSt 1.2s ease-in-out infinite alternate}
+#intro .in-stripes i:nth-child(odd){animation-delay:.4s;background:linear-gradient(180deg,transparent,rgba(255,214,10,.14),transparent)}
+@keyframes inSt{from{transform:translateY(-30%)}to{transform:translateY(30%)}}
+#intro .in-logo{position:relative;font-style:italic;font-weight:900;font-size:clamp(54px,13vw,150px);line-height:.9;letter-spacing:-.02em;animation:inSlam .7s cubic-bezier(.2,1.5,.3,1) .15s both;display:flex;gap:.12em}
+#intro .in-logo .a{color:#fff;text-shadow:5px 5px 0 var(--k0)}
+#intro .in-logo .b{background:var(--red);color:#fff;padding:0 .14em;transform:skewX(-10deg)}
+@keyframes inSlam{0%{transform:scale(3.2);opacity:0;filter:blur(8px)}60%{transform:scale(.94);opacity:1;filter:none}100%{transform:scale(1)}}
+#intro .in-check{position:relative;width:min(80vw,760px);height:12px;margin-top:14px;background:conic-gradient(#fff 25%,#000 0 50%,#fff 0 75%,#000 0) 0 0/12px 12px;animation:inBar .6s ease .7s both}
+@keyframes inBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#intro .in-kick{position:relative;margin-top:12px;color:var(--yel);font-style:italic;font-weight:800;letter-spacing:.6em;font-size:clamp(10px,1.6vw,15px);animation:inFade .5s ease 1s both}
+#intro .in-tap{position:relative;margin-top:7vh;color:#fff;font-style:italic;font-weight:900;letter-spacing:.4em;font-size:clamp(14px,2.4vw,20px);background:var(--red);padding:6px 30px;clip-path:var(--slant);animation:inFade .5s ease 1.3s both,inBlink 1s steps(2) 1.8s infinite}
+@keyframes inFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes inBlink{50%{opacity:.35}}
 /* ---- 画面の切り替え（斜めのワイプ） ---- */
-#wipe{position:fixed;inset:0;z-index:90;pointer-events:none;display:flex}
-#wipe i{flex:1;background:var(--k0);transform:skewX(-14deg) scaleX(1.3);transform-origin:left;opacity:0}
+#wipe{position:fixed;top:0;bottom:0;left:-15vw;width:130vw;z-index:90;pointer-events:none;display:flex;transform:translateX(-120%)}
+#wipe i{flex:1;background:var(--k0);transform:skewX(-14deg)}
 #wipe i:nth-child(2){background:var(--red)}
 #wipe i:nth-child(4){background:var(--yel)}
-#wipe.go i{animation:wipeI .52s cubic-bezier(.7,0,.3,1) both}
-#wipe.go i:nth-child(2){animation-delay:.03s}#wipe.go i:nth-child(3){animation-delay:.06s}#wipe.go i:nth-child(4){animation-delay:.09s}#wipe.go i:nth-child(5){animation-delay:.12s}
-@keyframes wipeI{0%{opacity:1;transform:skewX(-14deg) scaleX(1.3) translateX(-120%)}45%,55%{opacity:1;transform:skewX(-14deg) scaleX(1.3) translateX(0)}100%{opacity:1;transform:skewX(-14deg) scaleX(1.3) translateX(120%)}}
+#wipe.go{animation:wipeC .56s cubic-bezier(.7,0,.3,1) both}
+@keyframes wipeC{0%{transform:translateX(-120%)}46%,54%{transform:translateX(0)}100%{transform:translateX(120%)}}
 </style>
 <script>
 // ホーム画面に追加すると、ブラウザのバーなしの全画面で遊べる。まだ追加していないスマホで1回だけ案内する
