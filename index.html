@@ -1623,7 +1623,7 @@ function buildTrackMeshes() {
   for (let i = 0; i < TR.N; i += 4) if (TR.flags[i] & F_TUNNEL) tunnelRings.push(i * DS);
   tunnelMesh = null;
   if (tunnelRings.length) {
-    tunnelMesh = new THREE.InstancedMesh(new THREE.TorusGeometry(HALF_W + 3.2, 0.32, 6, 40), new THREE.MeshBasicMaterial({ color: 0xffffff }), tunnelRings.length);
+    tunnelMesh = new THREE.InstancedMesh(new THREE.TorusGeometry(HALF_W + 3.2, 0.32, 4, 8).rotateZ(Math.PI / 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), tunnelRings.length);
     tunnelRings.forEach((s, k) => {
       frameAt(s, fr); quatFromFrame(fr.right, fr.up, fr.fwd, q);
       tunnelMesh.setMatrixAt(k, _m4.compose(pos.copy(fr.pos).addScaledVector(fr.up, 2.4), q, sc.set(1, 1, 1)));
@@ -1647,10 +1647,10 @@ function buildEnvironment() {
     list.push(i);
   }
   const pos = new V3(), q = new THREE.Quaternion(), sc = new V3();
-  const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.9, 1.3, 1, 8), new THREE.MeshBasicMaterial({ color: 0x1b0c38 }), list.length);
+  const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.9, 1.3, 1, 4), new THREE.MeshBasicMaterial({ color: 0x1b0c38 }), list.length);
   list.forEach((i, n) => { const top = TR.P[i].y - 1.3; const h = top - FLOOR_Y; pos.set(TR.P[i].x, FLOOR_Y + h / 2, TR.P[i].z); im.setMatrixAt(n, _m4.compose(pos, q, sc.set(1, h, 1))); });
   stageRoot.add(im);
-  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(1.15, 0.08, 6, 16).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: th.tints[2] }), list.length);
+  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(1.15, 0.08, 3, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: th.tints[2] }), list.length);
   list.forEach((i, n) => ring.setMatrixAt(n, _m4.compose(pos.set(TR.P[i].x, TR.P[i].y - 6, TR.P[i].z), q, sc.set(1, 1, 1))));
   stageRoot.add(ring);
 
@@ -6171,7 +6171,7 @@ const SC = {
 function envGeo() {
   const e = STAGE.env;
   if (e === 'mesa') return new THREE.CylinderGeometry(0.42, 0.6, 1, 7);
-  if (e === 'candy') return new THREE.CapsuleGeometry(0.38, 0.7, 4, 10);   // 脳汁の街: カプセル型のビル
+  if (e === 'candy') return new THREE.CapsuleGeometry(0.38, 0.7, 1, 6);   // 脳汁の街: カプセル型のビル
   if (e === 'jungle') return new THREE.ConeGeometry(0.5, 1, 7);             // 渓谷の森: 大きな木
   if (e === 'crystal') return new THREE.ConeGeometry(0.55, 1, 5);
   if (e === 'ice') return new THREE.ConeGeometry(0.5, 1, 4);
@@ -6257,14 +6257,15 @@ const ENV = {
         const fr = frameAt(s, FR()), side = R() < 0.5 ? -1 : 1, rad = 28 + R() * 14, g = new THREE.Group(), hub = new THREE.Group();
         g.position.copy(fr.pos).addScaledVector(fr.right, side * (rad + 45)); g.position.y = Math.max(g.position.y, FLOOR_Y + rad + 4) + 2;
         g.lookAt(g.position.clone().add(fr.fwd));
-        const mat = c => new THREE.MeshBasicMaterial({ color: c });
-        hub.add(new THREE.Mesh(new THREE.TorusGeometry(rad, 0.6, 6, 48), mat(cols[0])));
-        hub.add(new THREE.Mesh(new THREE.TorusGeometry(rad * 0.55, 0.35, 6, 36), mat(cols[1])));
+        // 軽量化: 輪・スポーク・ゴンドラを頂点の色で1つにまとめる（描画1回）
+        const parts = [prepGeo(new THREE.TorusGeometry(rad, 0.6, 4, 24), cols[0]), prepGeo(new THREE.TorusGeometry(rad * 0.55, 0.35, 4, 16), cols[1])];
         for (let k = 0; k < 12; k++) {
-          const a = k / 12 * Math.PI * 2, sp = new THREE.Mesh(new THREE.BoxGeometry(0.3, rad, 0.3), mat(0xffffff));
-          sp.position.set(Math.cos(a) * rad / 2, Math.sin(a) * rad / 2, 0); sp.rotation.z = a - Math.PI / 2; hub.add(sp);
-          const cab = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), mat(cols[k % cols.length])); cab.position.set(Math.cos(a) * rad, Math.sin(a) * rad, 0); hub.add(cab);
+          const a = k / 12 * Math.PI * 2;
+          parts.push(prepGeo(new THREE.BoxGeometry(0.3, rad, 0.3).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * rad / 2, Math.sin(a) * rad / 2, 0), 0xffffff));
+          parts.push(prepGeo(new THREE.BoxGeometry(3, 3, 3).translate(Math.cos(a) * rad, Math.sin(a) * rad, 0), cols[k % cols.length]));
         }
+        hub.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ vertexColors: true })));
+        const mat = c => new THREE.MeshBasicMaterial({ color: c });
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.2, rad + 6, 6), mat(0x9a7aff)); leg.position.y = -(rad + 6) / 2; g.add(leg);
         g.add(hub); stageRoot.add(g); this.wheels.push(hub);
       }
@@ -6272,7 +6273,7 @@ const ENV = {
     this.arch = null;
     if (STAGE.env === 'hyper') {
       const at = []; for (let s = 120; s < goalS; s += 36) if (!(flagAt(s) & (F_LOOP | F_GAP | F_RAMP | F_TUNNEL))) at.push(s);
-      const im = new THREE.InstancedMesh(new THREE.TorusGeometry(HALF_W + 5, 0.35, 6, 40), new THREE.MeshBasicMaterial({ color: 0xffffff }), at.length);
+      const im = new THREE.InstancedMesh(new THREE.TorusGeometry(HALF_W + 5, 0.35, 4, 8).rotateZ(Math.PI / 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), at.length);
       const fr = FR(), q = new THREE.Quaternion(), sc = new V3(1, 1, 1), p = new V3();
       at.forEach((s, k) => { frameAt(s, fr); quatFromFrame(fr.right, fr.up, fr.fwd, q); im.setMatrixAt(k, _m4.compose(p.copy(fr.pos).addScaledVector(fr.up, 1.5), q, sc)); im.setColorAt(k, _wC.setHSL(k * 0.07 % 1, 1, 0.55)); });
       stageRoot.add(im); this.arch = { im, at };
@@ -7369,7 +7370,7 @@ function frame(now) {
   if (paused) return;
   update(dt); render();
   fpsT += dt; fpsN++;
-  if (fpsT > 2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (Q_MODE === 'auto' && fps < 42 && quality > 0) { if (++lowStreak >= 2) { quality--; applyQuality(); lowStreak = 0; } } else lowStreak = 0; }
+  if (fpsT > 1.2) { const fps = fpsN / fpsT;   // 重いときは約2.4秒で画質を下げる（前は4秒） fpsT = 0; fpsN = 0; if (Q_MODE === 'auto' && fps < 42 && quality > 0) { if (++lowStreak >= 2) { quality--; applyQuality(); lowStreak = 0; } } else lowStreak = 0; }
 }
 function resize() {
   _cusShift = -1;
@@ -7397,7 +7398,7 @@ if (window.__nsNoSave) setTimeout(() => toast('この端末・ブラウザの設
 if (PF_BROKEN) setTimeout(() => toast('セーブデータが壊れていたので新しく始めました（元のデータは ns_pf_broken に退避）', '#ffd400', 6000), 1500);
 // 検証用フック（DEBUG のときだけ。ビルドでこの行から下は削除される）
 if (DEBUG) window.__game = { game, player, get cars() { return cars; }, get TR() { return TR; }, get COURSE() { return COURSE; }, get coins() { return coins; }, get obstacles() { return obstacles; }, get itemBoxes() { return itemBoxes; }, get gaps() { return gaps; }, get goalS() { return goalS; }, get airRings() { return airRings; }, STAGES, buildStage, checkCourse, selectStage, NET, Skill, Flow, Assist, TA, GhostNet, CASTERS, setCaster, get RUN() { return RUN; }, autopilot: false,
-  update, startGame, aiControl, input, LEVELS, CAR_TYPES, TYPE_KEYS, CRANK, CourseRank, MEDALS, ASSIST, HEAT, DRIFT, WALL, setPlayerType, latKAt, get stageIdx() { return stageIdx; }, get STAGE() { return STAGE; }, PF, Practice, Modes, V3, get Meta() { return Meta; }, get renderer() { return renderer; }, render,
+  update, startGame, aiControl, input, LEVELS, CAR_TYPES, TYPE_KEYS, CRANK, CourseRank, MEDALS, ASSIST, HEAT, DRIFT, WALL, setPlayerType, latKAt, get stageIdx() { return stageIdx; }, get STAGE() { return STAGE; }, PF, Practice, Modes, V3, get Meta() { return Meta; }, get renderer() { return renderer; }, render, get scene() { return scene; }, get stageRoot() { return stageRoot; },
   // コースを作り直したとき用: 最短タイム表（開発者タイム × 0.85）の SQL を作る → Supabase の SQL Editor で Run
   minTimeSQL() { const keep = stageIdx, rows = STAGES.map((st, i) => { buildStage(i); return `  (${i}, '${GhostNet.courseVer(i)}', ${Math.round(TA.devTime(i) * 850)})`; }); buildStage(keep);
     return `insert into public.ns_course_min (course, course_ver, min_ms) values\n${rows.join(',\n')}\non conflict (course, course_ver) do update set min_ms = excluded.min_ms, updated_at = now();`; },
@@ -7409,7 +7410,7 @@ if (DEBUG) window.__game = { game, player, get cars() { return cars; }, get TR()
   setTimeout(() => { const l = document.getElementById('loading'); if (l) l.innerHTML = '<div class="text-center text-sm text-white/80 px-6">読み込みに失敗しました。<br>インターネット接続を確認して再読み込みしてください。</div>'; }, 15000);
 </script>
 
-<div id="copyright" style="position:fixed;left:0;right:0;bottom:2px;text-align:center;font-size:10px;letter-spacing:.08em;color:rgba(255,255,255,.35);pointer-events:none;z-index:5">© 2026 NEON SKYWAY. All rights reserved. <span id="verTxt">ver 2026.12.03a</span></div>
+<div id="copyright" style="position:fixed;left:0;right:0;bottom:2px;text-align:center;font-size:10px;letter-spacing:.08em;color:rgba(255,255,255,.35);pointer-events:none;z-index:5">© 2026 NEON SKYWAY. All rights reserved. <span id="verTxt">ver 2026.12.17a</span></div>
 
 <style id="proSkin">
 /* =====================================================================
